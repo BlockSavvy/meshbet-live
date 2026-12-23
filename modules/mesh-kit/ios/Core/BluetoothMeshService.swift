@@ -243,7 +243,7 @@ final class BluetoothMeshService: NSObject {
   }
 
   private func flood(_ packet: MeshPacket, excluding: UUID? = nil) {
-    guard var frame = BinaryProtocol.encode(packet) else { return }
+    guard let frame = BinaryProtocol.encode(packet) else { return }
     let mtu = currentMTU()
     if frame.count > mtu {
       let fragmentID = Data((0..<8).map { _ in UInt8.random(in: 0...255) })
