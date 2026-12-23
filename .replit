@@ -47,5 +47,5 @@ publicDir = "dist"
 [userenv]
 
 [userenv.shared]
-EXPO_PUBLIC_ODDS_API_KEY = "f379e46c6724101a84cae0c0a1ff6c81"
-EXPO_PUBLIC_REVENUECAT_IOS_KEY = "test_lchcUtNXhuYOkkAhryMppnWOLzx"
+# Set EXPO_PUBLIC_ODDS_API_KEY in the host environment or EAS secrets.
+# Never commit live API keys.

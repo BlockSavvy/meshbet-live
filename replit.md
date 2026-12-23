@@ -1,6 +1,6 @@
 # MeshBet Live - React Native (Expo)
 
-A decentralized, offline-first mobile app for local sports/fights viewing parties with real-time crypto betting. Built with Expo, NativeWind, and the Bitchat protocol.
+An offline-first viewing-party app for mesh chat and play-chip predictions. Built with Expo, NativeWind, and the Bitchat protocol. Play chips have no cash value.
 
 ## Overview
 
@@ -10,8 +10,8 @@ This is an Expo React Native application running in web mode on Replit. It featu
 - Expo Router (file-based routing)
 - React Native Reanimated for animations
 - Cyberpunk/Neon design theme
-- P2P betting system with cryptographic signatures
-- P2P video streaming with chunked transfer
+- Signed play-chip predictions over mesh chat
+- Streaming UI gated as unavailable in this beta
 - Responsive Web Design with PWA support
 
 ## Responsive Web Design (December 2024)
@@ -84,7 +84,7 @@ The sidebar includes a notice that mesh/Bluetooth features work best in the nati
    - Periodic re-broadcast of open bets every 20s for late joiners
    - Re-broadcasts when new peers connect
 
-5. **streaming.ts** - P2P Video Streaming
+5. **streaming.ts** - Streaming service retained, UI gated as unavailable in this beta
    - Chunked transfer (16KB chunks, 30-chunk buffer)
    - Stream metadata broadcasting with periodic re-announce (every 15s)
    - Re-announces when new peers connect so late joiners discover streams
@@ -101,10 +101,10 @@ The sidebar includes a notice that mesh/Bluetooth features work best in the nati
 
 7. **transactions.ts** - On-Chain Transactions
    - Ethereum/Polygon network support
-   - Send/receive crypto transactions
+   - Transaction helpers retained for future settlement options; cash-out is gated in this beta
    - Gas estimation and tracking
    - Transaction history
-   - Escrow support for bet stakes
+   - Escrow is not implemented in this beta
 
 8. **fees.ts** - Platform Fee System (December 2024)
    - 0.75% platform fee on settled bets

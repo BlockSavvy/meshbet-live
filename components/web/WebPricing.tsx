@@ -13,7 +13,7 @@ const FREE_FEATURES: PlanFeature[] = [
   { text: 'Live sports odds', included: true },
   { text: 'Basic stats tracking', included: true },
   { text: 'Chat in rooms', included: true },
-  { text: 'HD priority streaming', included: false },
+  { text: 'Play-chip predictions', included: true },
   { text: 'Advanced analytics', included: false },
   { text: 'Custom rooms', included: false },
   { text: 'Venue mode', included: false },
@@ -24,7 +24,7 @@ const PRO_FEATURES: PlanFeature[] = [
   { text: 'Live sports odds', included: true },
   { text: 'Advanced stats & analytics', included: true },
   { text: 'Chat in rooms', included: true },
-  { text: 'HD priority streaming', included: true },
+  { text: 'Play-chip predictions', included: true },
   { text: 'Custom branded rooms', included: true },
   { text: 'Priority relay access', included: true },
   { text: 'Venue/House mode', included: true },
@@ -80,7 +80,7 @@ export function WebPricing() {
               maxWidth: 500,
             }}
           >
-            Start free, go Pro when you need more
+            This beta is free. Pro subscriptions are not available yet.
           </Text>
         </View>
 

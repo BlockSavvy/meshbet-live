@@ -86,32 +86,16 @@ class SubscriptionService {
   async initialize(): Promise<void> {
     await this.loadStatus();
     
-    if (Platform.OS !== 'web') {
-      await this.initializeRevenueCat();
-    }
+    // In-app purchases stay disabled until react-native-purchases is installed
+    // and store products are configured. Do not dynamically import a missing module.
+    this.purchasesSDK = null;
     
     console.log('[Subscription] Service initialized, tier:', this.status.tier);
   }
 
   private async initializeRevenueCat(): Promise<void> {
-    try {
-      const Purchases = await import('react-native-purchases' as any);
-      this.purchasesSDK = Purchases.default;
-      
-      const apiKey = Platform.OS === 'ios' 
-        ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY || ''
-        : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || '';
-      
-      if (apiKey) {
-        await this.purchasesSDK.configure({ apiKey });
-        await this.syncSubscriptionStatus();
-        console.log('[Subscription] RevenueCat configured');
-      } else {
-        console.log('[Subscription] RevenueCat keys not configured');
-      }
-    } catch (error) {
-      console.log('[Subscription] RevenueCat not available (likely Expo Go)');
-    }
+    this.purchasesSDK = null;
+    console.log('[Subscription] Purchases SDK is not installed in this beta');
   }
 
   private async syncSubscriptionStatus(): Promise<void> {
@@ -184,7 +168,7 @@ class SubscriptionService {
     }
 
     if (!this.purchasesSDK) {
-      return { success: false, error: 'Subscription service not available' };
+      return { success: false, error: 'Pro subscriptions are not available in this beta.' };
     }
 
     try {

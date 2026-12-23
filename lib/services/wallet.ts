@@ -182,6 +182,21 @@ class WalletService {
     }
   }
 
+  async verifyMessage(message: string, signature: string): Promise<string | null> {
+    if (!this.ethers) {
+      const initialized = await this.initialize();
+      if (!initialized) return null;
+    }
+
+    try {
+      if (!message || !signature) return null;
+      return this.ethers.verifyMessage(message, signature) as string;
+    } catch (error) {
+      console.error('[Wallet] Failed to verify message:', error);
+      return null;
+    }
+  }
+
   async signBetCommitment(betData: {
     eventId: string;
     amount: string;

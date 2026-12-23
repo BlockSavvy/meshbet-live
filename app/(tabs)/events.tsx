@@ -69,6 +69,13 @@ export default function EventsScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={isDesktop ? [] : ["top"]}>
       {!isDesktop && <Header title="LIVE EVENTS" />}
+      {sportsDataService.usingSampleData() && (
+        <View className="mx-4 mb-2 p-3 rounded-xl" style={{ backgroundColor: `${Colors.yellow}15` }}>
+          <Text className="text-xs text-center" style={{ color: Colors.yellow }}>
+            Showing sample events. Live odds appear when EXPO_PUBLIC_ODDS_API_KEY is set.
+          </Text>
+        </View>
+      )}
       
       {isDesktop && (
         <View style={{ paddingHorizontal: 48, paddingTop: 32, paddingBottom: 16 }}>
@@ -76,7 +83,9 @@ export default function EventsScreen() {
             Live Events
           </Text>
           <Text style={{ fontSize: 16, color: Colors.mutedForeground }}>
-            Real-time odds from major sportsbooks
+            {sportsDataService.usingSampleData()
+              ? 'Sample events — live odds appear when an Odds API key is configured'
+              : 'Real-time odds from major sportsbooks'}
           </Text>
         </View>
       )}
@@ -181,7 +190,7 @@ export default function EventsScreen() {
                         />
                       </View>
                       <Text className="text-xs uppercase" style={{ color: Colors.mutedForeground }}>
-                        {event.sportTitle}
+                        {event.sportTitle}{event.isSample ? ' • SAMPLE' : ''}
                       </Text>
                     </View>
                     <View 

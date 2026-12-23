@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+import { parseMeshMessage, protocolFamily } from '../protocol/meshMessage';
+import { getMeshNickname } from './identity';
 
 export interface BitchatPeer {
   peerID: string;
@@ -11,9 +13,11 @@ export interface BitchatMessage {
   content: string;
   sender: string;
   senderNickname: string;
+  senderPeerID?: string;
   channel?: string;
   timestamp: number;
   isPrivate: boolean;
+  isEncrypted?: boolean;
 }
 
 export interface BitchatChannel {
@@ -26,10 +30,8 @@ export interface BitchatChannel {
 type MessageListener = (message: BitchatMessage) => void;
 type PeerListener = (peer: BitchatPeer) => void;
 type StatusListener = (status: 'connected' | 'disconnected' | 'scanning') => void;
-type ProtocolHandler = (data: any) => void;
-
-const STREAM_PROTOCOL_TYPES = ['STREAM_ANNOUNCE', 'STREAM_CHUNK', 'STREAM_END', 'STREAM_REQUEST', 'STREAM_QUALITY'];
-const BET_PROTOCOL_TYPES = ['BET_PROPOSAL', 'BET_ACCEPT', 'BET_SETTLE', 'BET_CANCEL'];
+type ProtocolHandler = (data: string, message: BitchatMessage) => void;
+type NativeSubscription = { remove: () => void };
 
 class BitchatService {
   private isRunning = false;
@@ -39,46 +41,68 @@ class BitchatService {
   private peerConnectedListeners: Set<PeerListener> = new Set();
   private peerDisconnectedListeners: Set<PeerListener> = new Set();
   private statusListeners: Set<StatusListener> = new Set();
+  private protocolHandlers: Map<string, Set<ProtocolHandler>> = new Map();
   private streamProtocolHandler: ProtocolHandler | null = null;
   private betProtocolHandler: ProtocolHandler | null = null;
   private BitchatAPI: any = null;
+  private nativeSubscriptions: NativeSubscription[] = [];
   public localPeerId: string = `peer_${Math.random().toString(36).substr(2, 8)}`;
 
-  registerStreamHandler(handler: ProtocolHandler): () => void {
-    this.streamProtocolHandler = handler;
-    return () => { this.streamProtocolHandler = null; };
+  registerProtocolHandler(family: 'bet' | 'stream' | string, handler: ProtocolHandler): () => void {
+    const handlers = this.protocolHandlers.get(family) ?? new Set<ProtocolHandler>();
+    handlers.add(handler);
+    this.protocolHandlers.set(family, handlers);
+    return () => {
+      handlers.delete(handler);
+    };
   }
 
-  registerBetHandler(handler: ProtocolHandler): () => void {
-    this.betProtocolHandler = handler;
-    return () => { this.betProtocolHandler = null; };
+  registerStreamHandler(handler: (data: string) => void): () => void {
+    const wrapped: ProtocolHandler = (data) => handler(data);
+    this.streamProtocolHandler = wrapped;
+    return this.registerProtocolHandler('stream', wrapped);
+  }
+
+  registerBetHandler(handler: (data: string) => void): () => void {
+    const wrapped: ProtocolHandler = (data) => handler(data);
+    this.betProtocolHandler = wrapped;
+    return this.registerProtocolHandler('bet', wrapped);
+  }
+
+  private dispatchProtocol(family: string, content: string, message: BitchatMessage): boolean {
+    const handlers = this.protocolHandlers.get(family);
+    if (!handlers || handlers.size === 0) {
+      return false;
+    }
+    handlers.forEach((handler) => handler(content, message));
+    return true;
   }
 
   private processMessage(msg: BitchatMessage): void {
-    const content = msg.content;
-    
-    if (content.startsWith('{') && content.includes('"type":')) {
-      try {
-        const parsed = JSON.parse(content);
-        if (parsed.type) {
-          if (STREAM_PROTOCOL_TYPES.includes(parsed.type)) {
-            if (this.streamProtocolHandler) {
-              this.streamProtocolHandler(content);
-            }
-            return;
-          }
-          if (BET_PROTOCOL_TYPES.includes(parsed.type)) {
-            if (this.betProtocolHandler) {
-              this.betProtocolHandler(content);
-            }
-            return;
-          }
-        }
-      } catch (e) {
+    const parsed = parseMeshMessage(msg.content);
+    if (parsed?.type) {
+      const family = protocolFamily(parsed.type);
+      if (family !== 'chat' && this.dispatchProtocol(family, msg.content, msg)) {
+        return;
       }
     }
-    
-    this.messageListeners.forEach(listener => listener(msg));
+
+    this.messageListeners.forEach((listener) => listener(msg));
+  }
+
+  private mapNativeMessage(message: any): BitchatMessage {
+    const senderPeerID = message.senderPeerID || message.sender;
+    return {
+      id: message.id || `${Date.now()}`,
+      content: message.content,
+      sender: senderPeerID || message.sender,
+      senderNickname: message.senderNickname || message.sender,
+      senderPeerID,
+      channel: message.channel,
+      timestamp: message.timestamp || Date.now(),
+      isPrivate: message.isPrivate || false,
+      isEncrypted: message.isEncrypted || false,
+    };
   }
 
   async initialize() {
@@ -97,8 +121,8 @@ class BitchatService {
     }
   }
 
-  async startServices(nickname: string): Promise<boolean> {
-    this.nickname = nickname;
+  async startServices(nickname?: string): Promise<boolean> {
+    this.nickname = nickname || (await getMeshNickname());
 
     if (Platform.OS === 'web') {
       console.log('[Bitchat] Starting mock services for web');
@@ -113,10 +137,14 @@ class BitchatService {
       if (!initialized) return false;
     }
 
+    if (this.isRunning) {
+      return true;
+    }
+
     try {
-      await this.BitchatAPI.startServices(nickname);
+      await this.BitchatAPI.startServices(this.nickname);
       this.isRunning = true;
-      
+
       try {
         const peerInfo = await this.BitchatAPI.getLocalPeerInfo?.();
         if (peerInfo?.peerID) {
@@ -126,36 +154,35 @@ class BitchatService {
         console.log('[Bitchat] Could not get local peer info, using fallback');
       }
 
-      this.BitchatAPI.addMessageListener((message: any) => {
-        const msg: BitchatMessage = {
-          id: message.id || `${Date.now()}`,
-          content: message.content,
-          sender: message.sender,
-          senderNickname: message.senderNickname || message.sender,
-          channel: message.channel,
-          timestamp: message.timestamp || Date.now(),
-          isPrivate: message.isPrivate || false,
-        };
-        this.processMessage(msg);
-      });
+      this.clearNativeSubscriptions();
 
-      this.BitchatAPI.addPeerConnectedListener((peer: any) => {
-        const p: BitchatPeer = {
-          peerID: peer.peerID,
-          nickname: peer.nickname,
-          rssi: peer.rssi,
-        };
-        this.peers.set(p.peerID, p);
-        this.peerConnectedListeners.forEach(listener => listener(p));
-      });
+      this.nativeSubscriptions.push(
+        this.BitchatAPI.addMessageListener((message: any) => {
+          this.processMessage(this.mapNativeMessage(message));
+        })
+      );
 
-      this.BitchatAPI.addPeerDisconnectedListener((peer: any) => {
-        const p = this.peers.get(peer.peerID);
-        if (p) {
-          this.peers.delete(peer.peerID);
-          this.peerDisconnectedListeners.forEach(listener => listener(p));
-        }
-      });
+      this.nativeSubscriptions.push(
+        this.BitchatAPI.addPeerConnectedListener((peer: any) => {
+          const p: BitchatPeer = {
+            peerID: peer.peerID,
+            nickname: peer.nickname,
+            rssi: peer.rssi,
+          };
+          this.peers.set(p.peerID, p);
+          this.peerConnectedListeners.forEach((listener) => listener(p));
+        })
+      );
+
+      this.nativeSubscriptions.push(
+        this.BitchatAPI.addPeerDisconnectedListener((peer: any) => {
+          const p = this.peers.get(peer.peerID);
+          if (p) {
+            this.peers.delete(peer.peerID);
+            this.peerDisconnectedListeners.forEach((listener) => listener(p));
+          }
+        })
+      );
 
       this.notifyStatus('connected');
       return true;
@@ -165,7 +192,14 @@ class BitchatService {
     }
   }
 
+  async ensureStarted(): Promise<boolean> {
+    if (this.isRunning) return true;
+    return this.startServices();
+  }
+
   async stopServices(): Promise<void> {
+    this.clearNativeSubscriptions();
+
     if (Platform.OS === 'web') {
       this.isRunning = false;
       this.notifyStatus('disconnected');
@@ -190,6 +224,7 @@ class BitchatService {
       content,
       sender: 'self',
       senderNickname: this.nickname,
+      senderPeerID: this.localPeerId,
       channel,
       timestamp: Date.now(),
       isPrivate: false,
@@ -252,7 +287,7 @@ class BitchatService {
 
   async startDiscovery(): Promise<void> {
     this.notifyStatus('scanning');
-    
+
     if (Platform.OS === 'web') {
       setTimeout(() => {
         const mockPeers: BitchatPeer[] = [
@@ -260,11 +295,11 @@ class BitchatService {
           { peerID: 'peer_b9y', nickname: 'MikeTailgate', rssi: -62 },
           { peerID: 'peer_c2z', nickname: 'UFC_Watcher', rssi: -78 },
         ];
-        
+
         mockPeers.forEach((peer, index) => {
           setTimeout(() => {
             this.peers.set(peer.peerID, peer);
-            this.peerConnectedListeners.forEach(listener => listener(peer));
+            this.peerConnectedListeners.forEach((listener) => listener(peer));
           }, (index + 1) * 1000);
         });
 
@@ -284,15 +319,15 @@ class BitchatService {
       if (this.BitchatAPI.startDiscovery) {
         await this.BitchatAPI.startDiscovery();
       }
-      
+
       const peers = await this.getConnectedPeers();
-      peers.forEach(peer => {
+      peers.forEach((peer) => {
         if (!this.peers.has(peer.peerID)) {
           this.peers.set(peer.peerID, peer);
-          this.peerConnectedListeners.forEach(listener => listener(peer));
+          this.peerConnectedListeners.forEach((listener) => listener(peer));
         }
       });
-      
+
       setTimeout(() => {
         this.notifyStatus('connected');
       }, 3000);
@@ -304,11 +339,11 @@ class BitchatService {
 
   async hydratePeers(): Promise<void> {
     const peers = await this.getConnectedPeers();
-    peers.forEach(peer => {
+    peers.forEach((peer) => {
       const isNew = !this.peers.has(peer.peerID);
       this.peers.set(peer.peerID, peer);
       if (isNew) {
-        this.peerConnectedListeners.forEach(listener => listener(peer));
+        this.peerConnectedListeners.forEach((listener) => listener(peer));
       }
     });
   }
@@ -334,7 +369,18 @@ class BitchatService {
   }
 
   private notifyStatus(status: 'connected' | 'disconnected' | 'scanning') {
-    this.statusListeners.forEach(listener => listener(status));
+    this.statusListeners.forEach((listener) => listener(status));
+  }
+
+  private clearNativeSubscriptions(): void {
+    this.nativeSubscriptions.forEach((subscription) => {
+      try {
+        subscription.remove();
+      } catch {
+        // Native module may already be torn down.
+      }
+    });
+    this.nativeSubscriptions = [];
   }
 
   get running() {

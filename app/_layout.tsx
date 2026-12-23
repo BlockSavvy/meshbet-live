@@ -13,6 +13,7 @@ import { walletService } from "@/lib/services/wallet";
 import { bettingService } from "@/lib/services/betting";
 import { feeService } from "@/lib/services/fees";
 import { subscriptionService } from "@/lib/services/subscription";
+import { moderationService } from "@/lib/services/moderation";
 import "../global.css";
 
 SplashScreen.preventAutoHideAsync();
@@ -35,6 +36,9 @@ export default function RootLayout() {
         if (ODDS_API_KEY) {
           sportsDataService.setApiKey(ODDS_API_KEY);
           console.log('[App] Sports API key configured');
+        } else {
+          sportsDataService.loadApiKeyFromEnv();
+          console.log('[App] No Odds API key configured; using labeled sample events');
         }
         
         await walletService.initialize();
@@ -44,6 +48,7 @@ export default function RootLayout() {
         await bettingService.initialize();
         await notificationService.initialize();
         await streamingService.initialize();
+        await moderationService.initialize();
         console.log('[App] All services initialized');
       } catch (error) {
         console.error('[App] Failed to initialize services:', error);

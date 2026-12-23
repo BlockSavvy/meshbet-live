@@ -20,9 +20,6 @@
       "infoPlist": {
         "NSBluetoothAlwaysUsageDescription": "MeshBet uses Bluetooth to discover nearby viewing parties",
         "NSBluetoothPeripheralUsageDescription": "MeshBet uses Bluetooth to connect to mesh networks",
-        "NSLocationWhenInUseUsageDescription": "MeshBet uses location for geohash-based event discovery",
-        "NSCameraUsageDescription": "MeshBet uses the camera to stream live video to your viewing party",
-        "NSMicrophoneUsageDescription": "MeshBet uses the microphone for live audio streaming",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -39,30 +36,12 @@
         "BLUETOOTH_CONNECT",
         "BLUETOOTH_ADVERTISE",
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "ACCESS_COARSE_LOCATION"
       ]
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "MeshBet uses location for geohash-based event discovery"
-        }
-      ],
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "MeshBet uses the camera to stream live video to your viewing party",
-          "microphonePermission": "MeshBet uses the microphone for live audio streaming",
-          "recordAudioAndroid": true
-        }
-      ],
       [
         "expo-notifications",
         {

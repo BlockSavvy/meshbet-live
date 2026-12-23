@@ -164,7 +164,7 @@ export default function MeshTab() {
     pulseRef.current.start();
 
     if (!bitchatService.running) {
-      await bitchatService.startServices('MeshBet_User');
+      await bitchatService.startServices();
     }
     await bitchatService.startDiscovery();
   };

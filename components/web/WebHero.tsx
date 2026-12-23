@@ -115,9 +115,9 @@ export function WebHero() {
             }}
           >
             Join the{' '}
-            <Text style={{ color: Colors.primary }}>Offline Betting</Text>
+            <Text style={{ color: Colors.primary }}>Viewing Party</Text>
             {'\n'}
-            <Text style={{ color: Colors.secondary }}>Revolution</Text>
+            <Text style={{ color: Colors.secondary }}>Mesh Chat</Text>
           </Text>
 
           <Text
@@ -128,8 +128,8 @@ export function WebHero() {
               marginBottom: 32,
             }}
           >
-            Host offline betting parties at bars, watch parties, or anywhere. 
-            No internet needed. Crypto-secured P2P bets over Bluetooth mesh.
+            Host offline viewing parties at bars, watch parties, or anywhere.
+            Mesh chat and play-chip predictions over Bluetooth. No cash-out.
           </Text>
 
           <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
