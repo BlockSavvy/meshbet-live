@@ -219,7 +219,7 @@ class BettingService {
       senderKey: params.senderWallet.toLowerCase(),
     });
 
-    await bitchatService.sendMessage(serializeBetMessage(message as unknown as Record<string, unknown>));
+    await bitchatService.sendProtocol(params.type, message);
     console.log('[Betting] Broadcast message:', message.type);
     return message;
   }
@@ -492,7 +492,7 @@ class BettingService {
 
   async handleIncomingMessage(data: string): Promise<void> {
     try {
-      const parsed = parseBetMessage(data);
+      const parsed = typeof data === 'string' ? parseBetMessage(data) ?? safeParseBet(data) : null;
       if (!parsed) return;
 
       const message = parsed as BetMessage;
@@ -856,6 +856,18 @@ class BettingService {
       totalWon,
     };
   }
+}
+
+function safeParseBet(data: string): Record<string, any> | null {
+  try {
+    const parsed = JSON.parse(data);
+    if (parsed && typeof parsed.betId === 'string' && typeof parsed.type === 'string') {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export const bettingService = new BettingService();

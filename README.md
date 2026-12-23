@@ -1,6 +1,6 @@
 # MeshBet Live
 
-Offline-first viewing-party app for mesh chat and play-chip predictions. Built with Expo, NativeWind, and `expo-bitchat`.
+Offline-first viewing-party app for mesh chat and play-chip predictions. Built with Expo, NativeWind, and the reusable `mesh-kit` module.
 
 Play chips have no cash value. This version does not offer real-money wagering, escrow, cash-out, or live video streaming.
 
@@ -8,7 +8,7 @@ Play chips have no cash value. This version does not offer real-money wagering, 
 
 ### Prerequisites
 - Node.js 18+
-- Expo development build for native mesh features (`expo-bitchat` does not run in Expo Go)
+- Expo development build for native mesh features (`mesh-kit` does not run in Expo Go)
 
 ### Installation
 
@@ -40,7 +40,7 @@ npx expo start --web
 - NativeWind
 - Expo Router
 - ethers for local signing
-- expo-bitchat 0.1.0 for Bluetooth mesh transport
+- `modules/mesh-kit` for Bluetooth mesh transport, signed envelopes, and native BLE
 
 ## Tests
 
@@ -51,9 +51,9 @@ npx tsc --noEmit
 
 ## Mesh notes
 
-MeshBet currently uses `expo-bitchat@0.1.0`. Upstream Bitchat has moved well beyond that snapshot, including later BLE, Nostr, and wipe hardening. This app keeps compatibility with the published 0.1.0 JS API, preserves `senderPeerID`, and separates transport dispatch from MeshBet bet/stream message types.
+MeshBet Live uses the in-repo `mesh-kit` Expo module instead of the abandoned `expo-bitchat` 0.1.0 wrapper. Native iOS uses a Swift BLE core with Keychain identity and Noise XX private sessions. Tests run against `InMemoryMeshBus` without Bluetooth hardware.
 
-Broadcast mesh chat is visible to nearby compatible clients. Treat event-room chat as public to people in Bluetooth range.
+Broadcast mesh chat is visible to nearby compatible clients. Treat event-room chat as public to people in Bluetooth range. Bet create/accept/cancel/settle traffic rides signed `mesh-kit` envelopes.
 
 ## License
 

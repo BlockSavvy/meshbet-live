@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["MeshKitModule"],
+    "podspecPath": "ios/MeshKit.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.meshkit.MeshKitModule"]
+  }
+}
