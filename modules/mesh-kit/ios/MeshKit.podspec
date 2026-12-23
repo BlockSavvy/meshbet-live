@@ -19,7 +19,10 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'CoreBluetooth', 'Security', 'Compression', 'CryptoKit'
+  # Compression is a system dylib (libcompression), not a .framework.
+  # CryptoKit auto-links from Swift `import CryptoKit` via DEFINES_MODULE.
+  s.frameworks = 'CoreBluetooth', 'Security'
+  s.libraries = 'compression'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
