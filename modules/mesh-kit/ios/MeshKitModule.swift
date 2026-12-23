@@ -32,11 +32,11 @@ public class MeshKitModule: Module, BluetoothMeshServiceDelegate {
       return true
     }
 
-    AsyncFunction("getPeers") { () -> [[String: Any]] in
+    AsyncFunction("getPeers") { () -> [[String: Any?]] in
       self.meshService?.currentPeers() ?? []
     }
 
-    AsyncFunction("getLocalIdentity") { () -> [String: Any] in
+    AsyncFunction("getLocalIdentity") { () -> [String: Any?] in
       self.meshService?.localIdentity() ?? [:]
     }
 
@@ -46,19 +46,19 @@ public class MeshKitModule: Module, BluetoothMeshServiceDelegate {
     }
   }
 
-  public func meshService(_ service: BluetoothMeshService, didChangeState state: String) {
+  func meshService(_ service: BluetoothMeshService, didChangeState state: String) {
     sendEvent("onStateChanged", ["state": state])
   }
 
-  public func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any]) {
+  func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any?]) {
     sendEvent("onPeerConnected", peer)
   }
 
-  public func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any]) {
+  func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any?]) {
     sendEvent("onPeerDisconnected", peer)
   }
 
-  public func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any]) {
+  func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any?]) {
     sendEvent("onMessageReceived", message)
   }
 }

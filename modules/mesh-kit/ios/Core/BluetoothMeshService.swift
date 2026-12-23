@@ -4,9 +4,9 @@ import Foundation
 
 protocol BluetoothMeshServiceDelegate: AnyObject {
   func meshService(_ service: BluetoothMeshService, didChangeState state: String)
-  func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any])
-  func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any])
-  func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any])
+  func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any?])
+  func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any?])
+  func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any?])
 }
 
 final class BluetoothMeshService: NSObject {
@@ -107,18 +107,18 @@ final class BluetoothMeshService: NSObject {
     }
   }
 
-  func currentPeers() -> [[String: Any]] {
+  func currentPeers() -> [[String: Any?]] {
     peers.values.map { peer in
       [
         "peerID": peer.peerID,
         "nickname": peer.nickname,
-        "rssi": peer.rssi as Any,
+        "rssi": peer.rssi,
         "fingerprint": SHA256.hash(data: peer.noisePublicKey).map { String(format: "%02x", $0) }.joined(),
       ]
     }
   }
 
-  func localIdentity() -> [String: Any] {
+  func localIdentity() -> [String: Any?] {
     guard let identity else {
       return ["peerID": "", "nickname": nickname]
     }
@@ -351,7 +351,7 @@ final class BluetoothMeshService: NSObject {
       delegate?.meshService(self, didConnect: [
         "peerID": peerID,
         "nickname": announce.nickname,
-        "rssi": rssi as Any,
+        "rssi": rssi,
         "fingerprint": SHA256.hash(data: announce.noisePublicKey).map { String(format: "%02x", $0) }.joined(),
       ])
     }
@@ -502,7 +502,7 @@ final class BluetoothMeshService: NSObject {
     timestamp: UInt64,
     channel: String?
   ) {
-    var payload: [String: Any] = [
+    var payload: [String: Any?] = [
       "id": "\(senderPeerID)-\(timestamp)-\(content.hashValue)",
       "content": content,
       "senderPeerID": senderPeerID,
