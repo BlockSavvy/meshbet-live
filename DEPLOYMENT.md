@@ -153,7 +153,7 @@ npx expo run:android
 
 ### Native Module Issues
 - Run `npx expo prebuild` to generate native projects
-- Check for expo-bitchat compatibility
+- Check that the local `modules/mesh-kit` Expo module autolinks
 
 ## Quick Reference Commands
 
@@ -171,7 +171,8 @@ npx expo run:android
 For issues with:
 - **Expo/EAS**: https://docs.expo.dev
 - **React Native**: https://reactnative.dev/docs
-- **Bitchat Protocol**: https://github.com/quiint/expo-bitchat
+- **mesh-kit**: `modules/mesh-kit/README.md`
+- **Bitchat Protocol**: https://github.com/permissionlesstech/bitchat
 - **WalletConnect**: https://docs.walletconnect.com
 
 ---

@@ -52,7 +52,7 @@ The sidebar includes a notice that mesh/Bluetooth features work best in the nati
 
 ### Real Service Layers (lib/services/)
 
-1. **bitchat.ts** - Mesh networking via expo-bitchat
+1. **bitchat.ts** - Mesh networking via the in-repo `mesh-kit` module
    - `initialize()`, `startServices()`, `startDiscovery()`
    - Event listeners: `onPeerConnected`, `onPeerDisconnected`, `onStatusChange`
    - **Protocol routing**: `registerStreamHandler()`, `registerBetHandler()` for centralized message dispatch

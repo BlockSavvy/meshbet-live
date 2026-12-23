@@ -207,6 +207,9 @@ class StreamingService {
   handleIncomingMessage(data: string): void {
     try {
       const message: StreamMessage = JSON.parse(data);
+      if (!message.type && (message as any).payload?.type) {
+        return this.handleIncomingMessage(JSON.stringify((message as any).payload));
+      }
       if (!message.type) return;
 
       switch (message.type) {
@@ -282,8 +285,7 @@ class StreamingService {
   }
 
   private async broadcastMessage(message: StreamMessage): Promise<void> {
-    const messageStr = JSON.stringify(message);
-    await bitchatService.sendMessage(messageStr);
+    await bitchatService.sendProtocol(message.type, message);
   }
 
   private notifyStreamUpdate(): void {

@@ -18,6 +18,12 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "mesh-kit": [
+        "./modules/mesh-kit/src/index.ts"
+      ],
+      "mesh-kit/*": [
+        "./modules/mesh-kit/*"
       ]
     }
   },
