@@ -30,7 +30,7 @@ export default function MeshScanScreen() {
   useEffect(() => {
     const startScan = async () => {
       if (!bitchatService.running) {
-        await bitchatService.startServices('MeshBet_User');
+        await bitchatService.startServices();
       }
       
       const existingPeers = bitchatService.connectedPeers;

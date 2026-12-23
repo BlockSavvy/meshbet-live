@@ -72,7 +72,7 @@ export default function CreateBetScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-      <Header title="NEW P2P BET" showBack />
+      <Header title="NEW PREDICTION" showBack />
 
       <ScrollView className="flex-1 px-6 py-4">
         {step === 1 && (
@@ -204,7 +204,7 @@ export default function CreateBetScreen() {
                     className="text-xs font-bold uppercase tracking-widest mb-2"
                     style={{ color: Colors.mutedForeground }}
                   >
-                    Currency
+                    Play-chip unit
                   </Text>
                   <View className="flex-row gap-2">
                     {(['SAT', 'ETH', 'USDC'] as const).map((curr) => (
@@ -235,7 +235,7 @@ export default function CreateBetScreen() {
                       className="text-xs font-bold uppercase tracking-widest"
                       style={{ color: Colors.mutedForeground }}
                     >
-                      Wager Amount
+                      Play-chip amount
                     </Text>
                     <Text className="font-mono font-bold" style={{ color: Colors.primary }}>
                       {amount} {currency}
@@ -303,7 +303,7 @@ export default function CreateBetScreen() {
             >
               <View className="flex-row items-center mb-4">
                 <Ionicons name="alert-circle" size={20} color={Colors.yellow} />
-                <Text className="ml-2 font-bold text-white">Review Your Bet</Text>
+                <Text className="ml-2 font-bold text-white">Review Your Prediction</Text>
               </View>
 
               <View className="mb-4">
@@ -340,7 +340,7 @@ export default function CreateBetScreen() {
               />
 
               <View className="flex-row justify-between mb-2">
-                <Text className="text-white">Wager</Text>
+                <Text className="text-white">Play chips</Text>
                 <Text className="font-mono font-bold" style={{ color: Colors.foreground }}>
                   {amount} {currency}
                 </Text>
@@ -392,7 +392,7 @@ export default function CreateBetScreen() {
                       className="ml-2 font-bold text-lg"
                       style={{ color: Colors.primaryForeground }}
                     >
-                      Broadcast Bet
+                      Broadcast Prediction
                     </Text>
                   </>
                 )}
@@ -437,7 +437,7 @@ export default function CreateBetScreen() {
               <Ionicons name="checkmark-circle" size={64} color={Colors.green} />
             </View>
 
-            <Text className="text-2xl font-bold text-white mb-2">Bet Created!</Text>
+            <Text className="text-2xl font-bold text-white mb-2">Prediction Created!</Text>
             <Text
               className="text-center mb-8 max-w-xs"
               style={{ color: Colors.mutedForeground }}

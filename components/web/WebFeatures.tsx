@@ -13,8 +13,8 @@ interface Feature {
 const FEATURES: Feature[] = [
   {
     icon: 'wallet',
-    title: 'Ultra-Low 0.75% Fees',
-    description: 'The lowest platform fees anywhere. 60% to treasury, 15% to relay nodes that power the mesh.',
+    title: 'Play-Chip Predictions',
+    description: 'Viewing-party play chips with no cash value. Results settle after both parties confirm.',
     color: Colors.green,
   },
   {
@@ -25,14 +25,14 @@ const FEATURES: Feature[] = [
   },
   {
     icon: 'lock-closed',
-    title: 'Crypto Secured',
-    description: 'Every bet is cryptographically signed. No trust required, just math.',
+    title: 'Signed Predictions',
+    description: 'Create, accept, and settle messages are signed with a local wallet and verified on receive.',
     color: Colors.primary,
   },
   {
     icon: 'flash',
-    title: 'Instant Settlement',
-    description: 'Bets settle instantly when the game ends. Winner takes all, no waiting.',
+    title: 'Mutual Settlement',
+    description: 'Both parties confirm the winner before play-chip results are applied.',
     color: Colors.yellow,
   },
   {
@@ -97,7 +97,7 @@ export function WebFeatures() {
               maxWidth: 500,
             }}
           >
-            Built for real-world betting scenarios where internet isn't reliable
+            Built for viewing parties where internet is unreliable
           </Text>
         </View>
 

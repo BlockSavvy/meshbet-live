@@ -29,32 +29,16 @@ export function UpgradeModal({ visible, onClose, feature }: Props) {
     setLoading(true);
     setError(null);
     
-    const result = await subscriptionService.purchaseProduct(selectedProduct);
-    
     setLoading(false);
-    
-    if (result.success) {
-      onClose();
-    } else if (result.error) {
-      setError(result.error);
-    }
+    setError('Pro subscriptions are not available in this beta.');
   };
   
   const handleRestore = async () => {
     setLoading(true);
     setError(null);
     
-    const result = await subscriptionService.restorePurchases();
-    
     setLoading(false);
-    
-    if (result.restored) {
-      onClose();
-    } else if (!result.success) {
-      setError(result.error || 'Failed to restore');
-    } else {
-      setError('No previous purchases found');
-    }
+    setError('Pro subscriptions are not available in this beta.');
   };
 
   return (

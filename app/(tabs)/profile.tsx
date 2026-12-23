@@ -234,10 +234,10 @@ export default function ProfileScreen() {
               </View>
               <View>
                 <Text className="text-base font-semibold" style={{ color: Colors.yellow }}>
-                  Upgrade to Pro
+                  Pro coming later
                 </Text>
                 <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
-                  Unlock all features for $6.99/mo
+                  Subscriptions are not available in this beta
                 </Text>
               </View>
             </View>

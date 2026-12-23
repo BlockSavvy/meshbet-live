@@ -3,6 +3,18 @@ import { bitchatService } from './bitchat';
 import { walletService } from './wallet';
 import { notificationService } from './notifications';
 import { feeService, FeeBreakdown } from './fees';
+import { getMeshNickname } from './identity';
+import {
+  addressesMatch,
+  createMessageId,
+  createNonce,
+  parseBetMessage,
+  reconcileSettlement,
+  serializeBetMessage,
+  signingPayload,
+} from '../protocol/betProtocol';
+import { ReplayGuard } from '../protocol/replayGuard';
+import { computePlayChipBalance, ChipBalance } from '../protocol/chips';
 
 export type BetStatus = 'open' | 'pending' | 'accepted' | 'settled' | 'cancelled' | 'disputed';
 export type BetOutcome = 'pending' | 'win' | 'loss' | 'push' | 'cancelled';
@@ -22,42 +34,51 @@ export interface Bet {
   eventId: string;
   eventName: string;
   sport: string;
-  
+
   creator: BetParticipant;
   opponent?: BetParticipant;
-  
+
   amount: number;
   currency: 'SAT' | 'ETH' | 'USDC';
-  
+
   creatorSelection: string;
   opponentSelection: string;
   odds: number;
-  
+
   status: BetStatus;
   outcome?: BetOutcome;
   settledAt?: number;
-  
+  winnerSelection?: string;
+  proposedWinner?: string;
+  proposedBy?: string;
+  settlementConfirmations?: string[];
+
   meshRoomId?: string;
   transactionHash?: string;
-  
+
   feeBreakdown?: FeeBreakdown;
   winnerPayout?: number;
 }
 
-export type BetMessageType = 
+export type BetMessageType =
   | 'BET_PROPOSAL'
   | 'BET_ACCEPT'
   | 'BET_REJECT'
   | 'BET_CANCEL'
   | 'BET_SETTLE'
+  | 'BET_SETTLE_PROPOSE'
+  | 'BET_SETTLE_CONFIRM'
   | 'BET_DISPUTE'
   | 'BET_SYNC';
 
 export interface BetMessage {
+  v: number;
   type: BetMessageType;
   betId: string;
   payload: any;
   timestamp: number;
+  nonce: string;
+  messageId: string;
   senderPeerId: string;
   senderWallet: string;
   signature: string;
@@ -74,39 +95,45 @@ class BettingService {
   private betUpdateListeners: ((bet: Bet) => void)[] = [];
   private syncInterval: ReturnType<typeof setInterval> | null = null;
   private unsubPeerConnected: (() => void) | null = null;
+  private unsubBetHandler: (() => void) | null = null;
+  private initialized = false;
+  private replayGuard = new ReplayGuard();
 
   async initialize(): Promise<void> {
     await this.loadBets();
-    
-    bitchatService.registerBetHandler((data: string) => {
-      this.handleIncomingMessage(data);
+
+    if (this.initialized) {
+      return;
+    }
+
+    this.unsubBetHandler = bitchatService.registerBetHandler((data: string) => {
+      void this.handleIncomingMessage(data);
     });
-    
+
     this.unsubPeerConnected = bitchatService.onPeerConnected(() => {
-      this.broadcastOpenBets();
+      void this.broadcastOpenBets();
     });
-    
+
     this.syncInterval = setInterval(() => {
-      this.broadcastOpenBets();
+      void this.broadcastOpenBets();
     }, 20000);
-    
+
+    this.initialized = true;
     console.log('[Betting] Service initialized with protocol handler');
   }
-  
+
   private async broadcastOpenBets(): Promise<void> {
     const openBets = this.getOpenBets();
     const wallet = walletService.getAddress();
-    
+
     for (const bet of openBets) {
       if (bet.creator.walletAddress === wallet) {
-        await this.broadcastBetMessage({
+        await this.broadcastSignedMessage({
           type: 'BET_PROPOSAL',
           betId: bet.id,
           payload: bet,
-          timestamp: Date.now(),
           senderPeerId: bet.creator.peerId,
           senderWallet: wallet || '',
-          signature: bet.creator.signature || '',
         });
       }
     }
@@ -117,7 +144,7 @@ class BettingService {
       const stored = await AsyncStorage.getItem(STORAGE_KEYS.BETS);
       if (stored) {
         const betsArray: Bet[] = JSON.parse(stored);
-        betsArray.forEach(bet => this.bets.set(bet.id, bet));
+        betsArray.forEach((bet) => this.bets.set(bet.id, bet));
       }
     } catch (error) {
       console.error('[Betting] Failed to load bets:', error);
@@ -135,6 +162,66 @@ class BettingService {
 
   private generateBetId(): string {
     return `bet_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  private async signFields(fields: {
+    type: string;
+    betId: string;
+    timestamp: number;
+    nonce: string;
+    senderWallet: string;
+    payload: Record<string, unknown>;
+  }): Promise<string> {
+    const signature = await walletService.signMessage(signingPayload(fields));
+    return signature || '';
+  }
+
+  private async broadcastSignedMessage(params: {
+    type: BetMessageType;
+    betId: string;
+    payload: any;
+    senderPeerId: string;
+    senderWallet: string;
+  }): Promise<BetMessage | null> {
+    const timestamp = Date.now();
+    const nonce = createNonce();
+    const messageId = createMessageId();
+    const signature = await this.signFields({
+      type: params.type,
+      betId: params.betId,
+      timestamp,
+      nonce,
+      senderWallet: params.senderWallet,
+      payload: params.payload,
+    });
+
+    if (!signature) {
+      console.error('[Betting] Unable to sign message', params.type);
+      return null;
+    }
+
+    const message: BetMessage = {
+      v: 1,
+      type: params.type,
+      betId: params.betId,
+      payload: params.payload,
+      timestamp,
+      nonce,
+      messageId,
+      senderPeerId: params.senderPeerId,
+      senderWallet: params.senderWallet,
+      signature,
+    };
+
+    this.replayGuard.remember({
+      messageId,
+      nonce,
+      senderKey: params.senderWallet.toLowerCase(),
+    });
+
+    await bitchatService.sendMessage(serializeBetMessage(message as unknown as Record<string, unknown>));
+    console.log('[Betting] Broadcast message:', message.type);
+    return message;
   }
 
   async createBet(params: {
@@ -157,6 +244,7 @@ class BettingService {
     const betId = this.generateBetId();
     const now = Date.now();
     const expiresAt = now + (params.expiresInMinutes || 30) * 60 * 1000;
+    const nickname = await getMeshNickname();
 
     const bet: Bet = {
       id: betId,
@@ -167,7 +255,7 @@ class BettingService {
       sport: params.sport,
       creator: {
         peerId: bitchatService.localPeerId || 'local',
-        nickname: 'You',
+        nickname,
         walletAddress: wallet.address,
         selection: params.selection,
       },
@@ -179,30 +267,21 @@ class BettingService {
       status: 'open',
     };
 
-    const signature = await walletService.signMessage(JSON.stringify({
-      betId,
-      eventId: params.eventId,
-      selection: params.selection,
-      amount: params.amount,
-      timestamp: now,
-    }));
-
-    if (signature) {
-      bet.creator.signature = signature;
-    }
-
     this.bets.set(betId, bet);
     await this.saveBets();
 
-    await this.broadcastBetMessage({
+    const signed = await this.broadcastSignedMessage({
       type: 'BET_PROPOSAL',
       betId,
       payload: bet,
-      timestamp: now,
       senderPeerId: bet.creator.peerId,
       senderWallet: wallet.address,
-      signature: signature || '',
     });
+
+    if (signed) {
+      bet.creator.signature = signed.signature;
+      await this.saveBets();
+    }
 
     this.notifyBetUpdate(bet);
     return bet;
@@ -219,6 +298,10 @@ class BettingService {
       return false;
     }
 
+    if (addressesMatch(bet.creator.walletAddress, wallet.address)) {
+      return false;
+    }
+
     const now = Date.now();
     if (now > bet.expiresAt) {
       bet.status = 'cancelled';
@@ -226,83 +309,153 @@ class BettingService {
       return false;
     }
 
-    const signature = await walletService.signMessage(JSON.stringify({
-      betId,
-      action: 'accept',
-      timestamp: now,
-    }));
-
+    const nickname = await getMeshNickname();
     bet.opponent = {
       peerId: bitchatService.localPeerId || 'local',
-      nickname: 'You',
+      nickname,
       walletAddress: wallet.address,
       selection: bet.opponentSelection,
-      signature: signature || undefined,
     };
     bet.status = 'accepted';
 
     await this.saveBets();
 
-    await this.broadcastBetMessage({
+    const signed = await this.broadcastSignedMessage({
       type: 'BET_ACCEPT',
       betId,
       payload: { opponent: bet.opponent },
-      timestamp: now,
       senderPeerId: bet.opponent.peerId,
       senderWallet: wallet.address,
-      signature: signature || '',
     });
+
+    if (signed && bet.opponent) {
+      bet.opponent.signature = signed.signature;
+      await this.saveBets();
+    }
 
     this.notifyBetUpdate(bet);
     return true;
   }
 
-  async settleBet(betId: string, winnerSelection: string): Promise<boolean> {
+  async proposeSettlement(betId: string, winnerSelection: string): Promise<boolean> {
     const bet = this.bets.get(betId);
-    if (!bet || bet.status !== 'accepted') {
+    if (!bet || (bet.status !== 'accepted' && bet.status !== 'pending' && bet.status !== 'disputed')) {
       return false;
     }
 
     const wallet = await walletService.loadExistingWallet();
-    if (!wallet) {
+    if (!wallet || !this.isParticipant(bet, wallet.address)) {
       return false;
     }
 
-    const breakdown = feeService.calculateFeeBreakdown(bet.amount, bet.odds);
-    bet.feeBreakdown = breakdown;
-    bet.winnerPayout = breakdown.winnerPayout;
-
-    const isCreatorWinner = bet.creatorSelection === winnerSelection;
-    const creatorOutcome: BetOutcome = isCreatorWinner ? 'win' : 'loss';
-
-    if (bet.creator.walletAddress === wallet.address) {
-      bet.outcome = creatorOutcome;
-    } else if (bet.opponent?.walletAddress === wallet.address) {
-      bet.outcome = isCreatorWinner ? 'loss' : 'win';
+    const reconciled = reconcileSettlement(
+      {
+        creatorWallet: bet.creator.walletAddress,
+        opponentWallet: bet.opponent?.walletAddress,
+        creatorSelection: bet.creatorSelection,
+        opponentSelection: bet.opponentSelection,
+      },
+      winnerSelection,
+      wallet.address
+    );
+    if (!reconciled) {
+      return false;
     }
 
-    bet.status = 'settled';
-    bet.settledAt = Date.now();
+    if (bet.proposedWinner && bet.proposedWinner !== winnerSelection && !addressesMatch(bet.proposedBy, wallet.address)) {
+      bet.status = 'disputed';
+      await this.saveBets();
+      await this.broadcastSignedMessage({
+        type: 'BET_DISPUTE',
+        betId,
+        payload: { proposedWinner: winnerSelection, existingWinner: bet.proposedWinner },
+        senderPeerId: bitchatService.localPeerId || 'local',
+        senderWallet: wallet.address,
+      });
+      this.notifyBetUpdate(bet);
+      return false;
+    }
 
-    await feeService.recordFeeCollection(breakdown);
-
+    bet.proposedWinner = winnerSelection;
+    bet.proposedBy = wallet.address;
+    bet.status = 'pending';
+    bet.settlementConfirmations = Array.from(new Set([...(bet.settlementConfirmations || []), wallet.address.toLowerCase()]));
     await this.saveBets();
 
-    await this.broadcastBetMessage({
-      type: 'BET_SETTLE',
+    await this.broadcastSignedMessage({
+      type: 'BET_SETTLE_PROPOSE',
       betId,
-      payload: { 
-        winnerSelection, 
-        settledAt: bet.settledAt,
-        feeBreakdown: breakdown,
-        winnerPayout: breakdown.winnerPayout,
-      },
-      timestamp: Date.now(),
+      payload: { winnerSelection, proposedBy: wallet.address },
       senderPeerId: bitchatService.localPeerId || 'local',
       senderWallet: wallet.address,
-      signature: '',
     });
 
+    if (this.hasMutualConfirmation(bet)) {
+      await this.applySettlement(bet, winnerSelection, wallet.address, true);
+    } else {
+      this.notifyBetUpdate(bet);
+    }
+    return true;
+  }
+
+  async confirmSettlement(betId: string): Promise<boolean> {
+    const bet = this.bets.get(betId);
+    if (!bet || !bet.proposedWinner) {
+      return false;
+    }
+
+    const wallet = await walletService.loadExistingWallet();
+    if (!wallet || !this.isParticipant(bet, wallet.address)) {
+      return false;
+    }
+
+    bet.settlementConfirmations = Array.from(
+      new Set([...(bet.settlementConfirmations || []), wallet.address.toLowerCase()])
+    );
+
+    await this.broadcastSignedMessage({
+      type: 'BET_SETTLE_CONFIRM',
+      betId,
+      payload: { winnerSelection: bet.proposedWinner, confirmedBy: wallet.address },
+      senderPeerId: bitchatService.localPeerId || 'local',
+      senderWallet: wallet.address,
+    });
+
+    if (this.hasMutualConfirmation(bet)) {
+      await this.applySettlement(bet, bet.proposedWinner, wallet.address, true);
+    } else {
+      bet.status = 'pending';
+      await this.saveBets();
+      this.notifyBetUpdate(bet);
+    }
+
+    return true;
+  }
+
+  async settleBet(betId: string, winnerSelection: string): Promise<boolean> {
+    return this.proposeSettlement(betId, winnerSelection);
+  }
+
+  async disputeBet(betId: string): Promise<boolean> {
+    const bet = this.bets.get(betId);
+    if (!bet || (bet.status !== 'accepted' && bet.status !== 'pending')) {
+      return false;
+    }
+
+    const wallet = await walletService.loadExistingWallet();
+    if (!wallet || !this.isParticipant(bet, wallet.address)) {
+      return false;
+    }
+
+    bet.status = 'disputed';
+    await this.saveBets();
+    await this.broadcastSignedMessage({
+      type: 'BET_DISPUTE',
+      betId,
+      payload: { disputedBy: wallet.address },
+      senderPeerId: bitchatService.localPeerId || 'local',
+      senderWallet: wallet.address,
+    });
     this.notifyBetUpdate(bet);
     return true;
   }
@@ -318,68 +471,106 @@ class BettingService {
     }
 
     const wallet = await walletService.loadExistingWallet();
-    if (!wallet || bet.creator.walletAddress !== wallet.address) {
+    if (!wallet || !addressesMatch(bet.creator.walletAddress, wallet.address)) {
       return false;
     }
 
     bet.status = 'cancelled';
     await this.saveBets();
 
-    await this.broadcastBetMessage({
+    await this.broadcastSignedMessage({
       type: 'BET_CANCEL',
       betId,
-      payload: {},
-      timestamp: Date.now(),
+      payload: { cancelledBy: wallet.address },
       senderPeerId: bitchatService.localPeerId || 'local',
       senderWallet: wallet.address,
-      signature: '',
     });
 
     this.notifyBetUpdate(bet);
     return true;
   }
 
-  private async broadcastBetMessage(message: BetMessage): Promise<void> {
-    const messageStr = JSON.stringify(message);
-    await bitchatService.sendMessage(messageStr);
-    console.log('[Betting] Broadcast message:', message.type);
-  }
-
-  handleIncomingMessage(data: string): void {
+  async handleIncomingMessage(data: string): Promise<void> {
     try {
-      const message: BetMessage = JSON.parse(data);
-      if (!message.type || !message.betId) return;
+      const parsed = parseBetMessage(data);
+      if (!parsed) return;
+
+      const message = parsed as BetMessage;
+      const verified = await this.verifyIncomingMessage(message);
+      if (!verified) {
+        console.warn('[Betting] Rejected unverified or replayed message', message.type);
+        return;
+      }
 
       console.log('[Betting] Received message:', message.type);
 
       switch (message.type) {
         case 'BET_PROPOSAL':
-          this.handleBetProposal(message);
+          await this.handleBetProposal(message);
           break;
         case 'BET_ACCEPT':
-          this.handleBetAccept(message);
+          await this.handleBetAccept(message);
           break;
         case 'BET_CANCEL':
-          this.handleBetCancel(message);
+          await this.handleBetCancel(message);
           break;
         case 'BET_SETTLE':
-          this.handleBetSettle(message);
+        case 'BET_SETTLE_PROPOSE':
+          await this.handleBetSettlePropose(message);
+          break;
+        case 'BET_SETTLE_CONFIRM':
+          await this.handleBetSettleConfirm(message);
+          break;
+        case 'BET_DISPUTE':
+          await this.handleBetDispute(message);
           break;
       }
 
-      this.messageListeners.forEach(listener => listener(message));
+      this.messageListeners.forEach((listener) => listener(message));
     } catch (error) {
       // Not a bet message
     }
   }
 
+  private async verifyIncomingMessage(message: BetMessage): Promise<boolean> {
+    if (!message.signature || !message.senderWallet || !message.betId || !message.type) {
+      return false;
+    }
+
+    const replay = this.replayGuard.accept({
+      messageId: message.messageId || `${message.betId}:${message.type}:${message.timestamp}`,
+      nonce: message.nonce,
+      senderKey: message.senderWallet.toLowerCase(),
+      timestamp: message.timestamp,
+    });
+    if (!replay.ok) {
+      return false;
+    }
+
+    const payload = signingPayload({
+      type: message.type,
+      betId: message.betId,
+      timestamp: message.timestamp,
+      nonce: message.nonce || '',
+      senderWallet: message.senderWallet,
+      payload: message.payload || {},
+    });
+
+    const recovered = await walletService.verifyMessage(payload, message.signature);
+    return addressesMatch(recovered, message.senderWallet);
+  }
+
   private async handleBetProposal(message: BetMessage): Promise<void> {
     const bet = message.payload as Bet;
+    if (!bet?.id || !addressesMatch(bet.creator?.walletAddress, message.senderWallet)) {
+      return;
+    }
+
     if (!this.bets.has(bet.id)) {
       this.bets.set(bet.id, bet);
       await this.saveBets();
       this.notifyBetUpdate(bet);
-      
+
       await notificationService.notifyBetReceived(
         bet.creator.nickname,
         bet.amount,
@@ -390,54 +581,189 @@ class BettingService {
 
   private async handleBetAccept(message: BetMessage): Promise<void> {
     const bet = this.bets.get(message.betId);
-    if (bet && bet.status === 'open') {
-      bet.opponent = message.payload.opponent;
-      bet.status = 'accepted';
-      await this.saveBets();
-      this.notifyBetUpdate(bet);
-      
-      const myWallet = walletService.getAddress();
-      if (bet.creator.walletAddress === myWallet) {
-        await notificationService.notifyBetAccepted(
-          message.payload.opponent.nickname,
-          bet.amount,
-          bet.eventName
-        );
-      }
+    const opponent = message.payload?.opponent as BetParticipant | undefined;
+    if (!bet || bet.status !== 'open' || !opponent) {
+      return;
+    }
+    if (!addressesMatch(opponent.walletAddress, message.senderWallet)) {
+      return;
+    }
+    if (addressesMatch(bet.creator.walletAddress, opponent.walletAddress)) {
+      return;
+    }
+
+    bet.opponent = opponent;
+    bet.status = 'accepted';
+    await this.saveBets();
+    this.notifyBetUpdate(bet);
+
+    const myWallet = walletService.getAddress();
+    if (addressesMatch(bet.creator.walletAddress, myWallet)) {
+      await notificationService.notifyBetAccepted(
+        opponent.nickname,
+        bet.amount,
+        bet.eventName
+      );
     }
   }
 
   private async handleBetCancel(message: BetMessage): Promise<void> {
     const bet = this.bets.get(message.betId);
-    if (bet && bet.status === 'open') {
+    if (bet && bet.status === 'open' && addressesMatch(bet.creator.walletAddress, message.senderWallet)) {
       bet.status = 'cancelled';
       await this.saveBets();
       this.notifyBetUpdate(bet);
     }
   }
 
-  private async handleBetSettle(message: BetMessage): Promise<void> {
+  private async handleBetSettlePropose(message: BetMessage): Promise<void> {
     const bet = this.bets.get(message.betId);
-    if (bet && bet.status === 'accepted') {
-      bet.status = 'settled';
-      bet.outcome = message.payload.outcome;
-      bet.settledAt = message.payload.settledAt;
+    if (!bet || !this.isParticipant(bet, message.senderWallet)) {
+      return;
+    }
+    if (bet.status !== 'accepted' && bet.status !== 'pending' && bet.status !== 'disputed') {
+      return;
+    }
+
+    const winnerSelection = message.payload?.winnerSelection as string | undefined;
+    if (!winnerSelection) {
+      return;
+    }
+
+    if (bet.proposedWinner && bet.proposedWinner !== winnerSelection && !addressesMatch(bet.proposedBy, message.senderWallet)) {
+      bet.status = 'disputed';
       await this.saveBets();
       this.notifyBetUpdate(bet);
-      
-      const myWallet = walletService.getAddress();
-      const isCreator = bet.creator.walletAddress === myWallet;
-      const isOpponent = bet.opponent?.walletAddress === myWallet;
-      
-      if (isCreator || isOpponent) {
-        const won = (isCreator && bet.outcome === 'win') || (isOpponent && bet.outcome === 'loss');
-        await notificationService.notifyBetSettled(won, bet.amount, bet.eventName);
-      }
+      return;
+    }
+
+    bet.proposedWinner = winnerSelection;
+    bet.proposedBy = message.senderWallet;
+    bet.status = 'pending';
+    bet.settlementConfirmations = Array.from(
+      new Set([...(bet.settlementConfirmations || []), message.senderWallet.toLowerCase()])
+    );
+    await this.saveBets();
+
+    if (this.hasMutualConfirmation(bet) && bet.proposedWinner) {
+      await this.applySettlement(bet, bet.proposedWinner, walletService.getAddress(), false);
+      return;
+    }
+
+    this.notifyBetUpdate(bet);
+  }
+
+  private async handleBetSettleConfirm(message: BetMessage): Promise<void> {
+    const bet = this.bets.get(message.betId);
+    if (!bet || !this.isParticipant(bet, message.senderWallet) || !bet.proposedWinner) {
+      return;
+    }
+
+    const winnerSelection = (message.payload?.winnerSelection as string) || bet.proposedWinner;
+    if (winnerSelection !== bet.proposedWinner) {
+      bet.status = 'disputed';
+      await this.saveBets();
+      this.notifyBetUpdate(bet);
+      return;
+    }
+
+    bet.settlementConfirmations = Array.from(
+      new Set([...(bet.settlementConfirmations || []), message.senderWallet.toLowerCase()])
+    );
+
+    if (this.hasMutualConfirmation(bet)) {
+      await this.applySettlement(bet, bet.proposedWinner, walletService.getAddress(), false);
+    } else {
+      bet.status = 'pending';
+      await this.saveBets();
+      this.notifyBetUpdate(bet);
     }
   }
 
+  private async handleBetDispute(message: BetMessage): Promise<void> {
+    const bet = this.bets.get(message.betId);
+    if (!bet || !this.isParticipant(bet, message.senderWallet)) {
+      return;
+    }
+    bet.status = 'disputed';
+    await this.saveBets();
+    this.notifyBetUpdate(bet);
+  }
+
+  private async applySettlement(
+    bet: Bet,
+    winnerSelection: string,
+    localWallet: string | null,
+    broadcastFinal: boolean
+  ): Promise<void> {
+    const reconciled = reconcileSettlement(
+      {
+        creatorWallet: bet.creator.walletAddress,
+        opponentWallet: bet.opponent?.walletAddress,
+        creatorSelection: bet.creatorSelection,
+        opponentSelection: bet.opponentSelection,
+      },
+      winnerSelection,
+      localWallet
+    );
+    if (!reconciled) {
+      return;
+    }
+
+    const breakdown = feeService.calculateFeeBreakdown(bet.amount, bet.odds);
+    bet.feeBreakdown = breakdown;
+    bet.winnerPayout = breakdown.winnerPayout;
+    bet.winnerSelection = winnerSelection;
+    bet.outcome = reconciled.localOutcome;
+    bet.status = 'settled';
+    bet.settledAt = Date.now();
+
+    await feeService.recordFeeCollection(breakdown);
+    await this.saveBets();
+    this.notifyBetUpdate(bet);
+
+    if (broadcastFinal && localWallet) {
+      await this.broadcastSignedMessage({
+        type: 'BET_SETTLE',
+        betId: bet.id,
+        payload: {
+          winnerSelection,
+          settledAt: bet.settledAt,
+          feeBreakdown: breakdown,
+          winnerPayout: breakdown.winnerPayout,
+        },
+        senderPeerId: bitchatService.localPeerId || 'local',
+        senderWallet: localWallet,
+      });
+    }
+
+    if (reconciled.localOutcome === 'win' || reconciled.localOutcome === 'loss') {
+      await notificationService.notifyBetSettled(
+        reconciled.localOutcome === 'win',
+        bet.amount,
+        bet.eventName
+      );
+    }
+  }
+
+  private hasMutualConfirmation(bet: Bet): boolean {
+    if (!bet.opponent) return false;
+    const confirmations = new Set((bet.settlementConfirmations || []).map((value) => value.toLowerCase()));
+    return (
+      confirmations.has(bet.creator.walletAddress.toLowerCase()) &&
+      confirmations.has(bet.opponent.walletAddress.toLowerCase())
+    );
+  }
+
+  private isParticipant(bet: Bet, wallet?: string | null): boolean {
+    return (
+      addressesMatch(bet.creator.walletAddress, wallet) ||
+      addressesMatch(bet.opponent?.walletAddress, wallet)
+    );
+  }
+
   private notifyBetUpdate(bet: Bet): void {
-    this.betUpdateListeners.forEach(listener => listener(bet));
+    this.betUpdateListeners.forEach((listener) => listener(bet));
   }
 
   onBetUpdate(callback: (bet: Bet) => void): () => void {
@@ -465,37 +791,53 @@ class BettingService {
   }
 
   getOpenBets(): Bet[] {
-    return this.getAllBets().filter(bet => bet.status === 'open');
+    return this.getAllBets().filter((bet) => bet.status === 'open');
   }
 
   getActiveBets(): Bet[] {
-    return this.getAllBets().filter(bet => 
-      bet.status === 'open' || bet.status === 'pending' || bet.status === 'accepted'
+    return this.getAllBets().filter(
+      (bet) => bet.status === 'open' || bet.status === 'pending' || bet.status === 'accepted' || bet.status === 'disputed'
     );
   }
 
   getMyBets(): Bet[] {
     const wallet = walletService.getAddress();
     if (!wallet) return [];
-    
-    return this.getAllBets().filter(bet => 
-      bet.creator.walletAddress === wallet || 
-      bet.opponent?.walletAddress === wallet
+
+    return this.getAllBets().filter(
+      (bet) =>
+        addressesMatch(bet.creator.walletAddress, wallet) ||
+        addressesMatch(bet.opponent?.walletAddress, wallet)
+    );
+  }
+
+  getChipBalance(): ChipBalance {
+    const wallet = walletService.getAddress();
+    return computePlayChipBalance(
+      this.getMyBets().map((bet) => ({
+        amount: bet.amount,
+        odds: bet.odds,
+        status: bet.status,
+        outcome: bet.outcome,
+        creatorWallet: bet.creator.walletAddress,
+        opponentWallet: bet.opponent?.walletAddress,
+      })),
+      wallet
     );
   }
 
   getStats(): { totalBets: number; wins: number; losses: number; winRate: number; totalWon: number } {
-    const myBets = this.getMyBets().filter(bet => bet.status === 'settled');
+    const myBets = this.getMyBets().filter((bet) => bet.status === 'settled');
     const wallet = walletService.getAddress();
-    
+
     let wins = 0;
     let losses = 0;
     let totalWon = 0;
 
-    myBets.forEach(bet => {
-      const isCreator = bet.creator.walletAddress === wallet;
-      const myOutcome = isCreator ? bet.outcome : (bet.outcome === 'win' ? 'loss' : 'win');
-      
+    myBets.forEach((bet) => {
+      const isCreator = addressesMatch(bet.creator.walletAddress, wallet);
+      const myOutcome = isCreator ? bet.outcome : bet.outcome === 'win' ? 'loss' : bet.outcome === 'loss' ? 'win' : bet.outcome;
+
       if (myOutcome === 'win') {
         wins++;
         totalWon += bet.amount * (bet.odds - 1);

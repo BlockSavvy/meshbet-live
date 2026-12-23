@@ -12,6 +12,7 @@ export interface SportEvent {
   awayTeam: string;
   commenceTime: string;
   bookmakers?: Bookmaker[];
+  isSample?: boolean;
 }
 
 export interface Bookmaker {
@@ -40,7 +41,21 @@ class SportsDataService {
   private cache: Map<string, CachedData> = new Map();
 
   setApiKey(key: string) {
-    this.apiKey = key;
+    this.apiKey = key?.trim() ? key.trim() : null;
+  }
+
+  loadApiKeyFromEnv(): string | null {
+    const key = process.env.EXPO_PUBLIC_ODDS_API_KEY || process.env.ODDS_API_KEY || '';
+    this.setApiKey(key);
+    return this.apiKey;
+  }
+
+  hasApiKey(): boolean {
+    return !!this.apiKey;
+  }
+
+  usingSampleData(): boolean {
+    return !this.apiKey;
   }
 
   private readonly SUPPORTED_SPORTS = [
@@ -61,7 +76,11 @@ class SportsDataService {
     }
 
     if (!this.apiKey) {
-      console.log('[SportsData] No API key set, returning mock data');
+      this.loadApiKeyFromEnv();
+    }
+
+    if (!this.apiKey) {
+      console.log('[SportsData] No API key set, returning labeled sample events');
       return this.getMockEvents();
     }
 
@@ -139,7 +158,11 @@ class SportsDataService {
 
   async getEventOdds(eventId: string, sport: string): Promise<SportEvent | null> {
     if (!this.apiKey) {
-      console.log('[SportsData] No API key, returning mock odds');
+      this.loadApiKeyFromEnv();
+    }
+
+    if (!this.apiKey) {
+      console.log('[SportsData] No API key, returning sample odds');
       return this.getMockEventWithOdds(eventId);
     }
 
@@ -210,6 +233,7 @@ class SportsDataService {
         homeTeam: 'Jon Jones',
         awayTeam: 'Stipe Miocic',
         commenceTime: new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+        isSample: true,
         bookmakers: [
           {
             key: 'draftkings',
@@ -233,6 +257,7 @@ class SportsDataService {
         homeTeam: 'Kansas City Chiefs',
         awayTeam: 'Buffalo Bills',
         commenceTime: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+        isSample: true,
         bookmakers: [
           {
             key: 'fanduel',
@@ -256,6 +281,7 @@ class SportsDataService {
         homeTeam: 'Los Angeles Lakers',
         awayTeam: 'Boston Celtics',
         commenceTime: new Date(now.getTime() + 3 * 60 * 60 * 1000).toISOString(),
+        isSample: true,
         bookmakers: [
           {
             key: 'betmgm',

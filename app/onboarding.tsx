@@ -18,6 +18,7 @@ import { Colors } from "@/constants/Colors";
 import { cn } from "@/lib/utils";
 import { walletService } from "@/lib/services/wallet";
 import { bitchatService } from "@/lib/services/bitchat";
+import { persistMeshNicknameFromUsername } from "@/lib/services/identity";
 
 type StepData = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -33,22 +34,22 @@ const steps: StepData[] = [
     icon: "wifi",
     iconColor: Colors.primary,
     title: "Mesh Network",
-    desc: "Connect to nearby viewing parties without internet using Bluetooth & WiFi Direct.",
+    desc: "Connect to nearby viewing parties over Bluetooth mesh chat, even without internet.",
     action: "Enable Mesh Mode",
   },
   {
     icon: "wallet",
     iconColor: Colors.secondary,
-    title: "Crypto Wallet",
-    desc: "Secure HD wallet with seed phrase backup. Sign bets cryptographically.",
+    title: "Signing Wallet",
+    desc: "Create a local signing wallet with a seed phrase backup. Play chips have no cash value.",
     action: "Create Wallet",
   },
   {
     icon: "shield-checkmark",
     iconColor: Colors.accentForeground,
     title: "Set Identity",
-    desc: "Choose your mesh handle for P2P betting.",
-    action: "Enter The Arena",
+    desc: "Choose your mesh handle for viewing-party chat and play-chip predictions.",
+    action: "Enter The Party",
     isInput: true,
   },
 ];
@@ -160,16 +161,7 @@ export default function OnboardingScreen() {
         setShowSeedPhrase(true);
         await AsyncStorage.setItem("wallet_address", result.address);
       } else {
-        const chars = "0123456789abcdef";
-        let address = "0x";
-        for (let i = 0; i < 40; i++) {
-          address += chars[Math.floor(Math.random() * chars.length)];
-        }
-        setWalletAddress(address);
-        await AsyncStorage.setItem("wallet_address", address);
-        showSuccess(() => {
-          animateTransition("next", () => setStep(2));
-        });
+        Alert.alert("Error", "Failed to create a signing wallet. Please try again.");
       }
       setLoading(false);
     } catch (error) {
@@ -187,6 +179,7 @@ export default function OnboardingScreen() {
     setLoading(true);
     try {
       await AsyncStorage.setItem("username", username.trim());
+      await persistMeshNicknameFromUsername(username.trim());
       await AsyncStorage.setItem("onboarding_complete", "true");
       
       router.replace("/(tabs)");

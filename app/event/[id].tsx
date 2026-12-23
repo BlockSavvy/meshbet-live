@@ -8,6 +8,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,7 +17,8 @@ import { Colors } from "@/constants/Colors";
 import { bitchatService, BitchatMessage } from "@/lib/services/bitchat";
 import { bettingService, Bet } from "@/lib/services/betting";
 import { sportsDataService, SportEvent } from "@/lib/services/sportsData";
-import { streamingService, StreamMetadata } from "@/lib/services/streaming";
+import { walletService } from "@/lib/services/wallet";
+import { moderationService, SAFETY_CONTACT_EMAIL } from "@/lib/services/moderation";
 
 interface ChatMessage {
   id: string;
@@ -24,6 +26,7 @@ interface ChatMessage {
   text: string;
   time: string;
   isSelf: boolean;
+  peerId?: string;
 }
 
 export default function EventRoomScreen() {
@@ -35,7 +38,6 @@ export default function EventRoomScreen() {
   const [event, setEvent] = useState<SportEvent | null>(null);
   const [peerCount, setPeerCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [activeStreams, setActiveStreams] = useState<StreamMetadata[]>([]);
 
   const formatTimeAgo = (timestamp: number): string => {
     const now = Date.now();
@@ -70,35 +72,31 @@ export default function EventRoomScreen() {
   useEffect(() => {
     const initialize = async () => {
       setLoading(true);
+      await moderationService.initialize();
       await loadEventData();
       loadBets();
       
-      if (!bitchatService.running) {
-        await bitchatService.startServices('MeshBet_User');
-      }
-      
+      await bitchatService.ensureStarted();
       await bitchatService.hydratePeers();
       setPeerCount(bitchatService.connectedPeers.length);
-      const allStreams = streamingService.getActiveStreams();
-      const eventStreams = allStreams.filter(s => s.eventId === id || s.eventId === 'general');
-      setActiveStreams(eventStreams);
       setLoading(false);
     };
 
     initialize();
 
-    const unsubStreams = streamingService.onStreamUpdate((streams) => {
-      const eventStreams = streams.filter(s => s.eventId === id || s.eventId === 'general');
-      setActiveStreams(eventStreams);
-    });
-
     const unsubMessage = bitchatService.onMessage((msg: BitchatMessage) => {
+      const peerId = msg.senderPeerID || msg.sender;
+      if (!msg.sender || msg.sender === 'self' ? false : moderationService.shouldHide(peerId)) {
+        return;
+      }
+
       const chatMsg: ChatMessage = {
         id: msg.id,
         user: msg.senderNickname || msg.sender.slice(0, 8),
         text: msg.content,
         time: formatTimeAgo(msg.timestamp),
         isSelf: msg.sender === 'self',
+        peerId,
       };
       setMessages((prev) => [...prev, chatMsg]);
     });
@@ -130,7 +128,6 @@ export default function EventRoomScreen() {
       unsubBet();
       unsubPeerConnect();
       unsubPeerDisconnect();
-      unsubStreams();
     };
   }, [id, loadEventData, loadBets]);
 
@@ -152,6 +149,48 @@ export default function EventRoomScreen() {
     }
   };
 
+  const proposeWinner = (bet: Bet, winnerSelection: string) => {
+    void bettingService.proposeSettlement(bet.id, winnerSelection);
+  };
+
+  const confirmWinner = (bet: Bet) => {
+    void bettingService.confirmSettlement(bet.id);
+  };
+
+  const openSafetyMenu = (msg: ChatMessage) => {
+    if (msg.isSelf || !msg.peerId) return;
+
+    const applyAndRefresh = async (action: 'mute' | 'block' | 'report') => {
+      if (action === 'mute') await moderationService.mutePeer(msg.peerId!);
+      if (action === 'block') await moderationService.blockPeer(msg.peerId!);
+      if (action === 'report') {
+        await moderationService.reportPeer({
+          peerId: msg.peerId!,
+          nickname: msg.user,
+          messageId: msg.id,
+          reason: 'Reported from event room chat',
+        });
+        Alert.alert('Report saved', `Thanks. You can also email ${SAFETY_CONTACT_EMAIL}.`);
+      }
+      setMessages((prev) => prev.filter((item) => item.peerId !== msg.peerId));
+    };
+
+    if (Platform.OS === 'web') {
+      const choice = prompt(`Safety actions for ${msg.user}: mute, block, or report`);
+      if (choice === 'mute' || choice === 'block' || choice === 'report') {
+        void applyAndRefresh(choice);
+      }
+      return;
+    }
+
+    Alert.alert(msg.user, 'Choose a safety action', [
+      { text: 'Mute', onPress: () => void applyAndRefresh('mute') },
+      { text: 'Block', style: 'destructive', onPress: () => void applyAndRefresh('block') },
+      { text: 'Report', onPress: () => void applyAndRefresh('report') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
   const getEventTitle = () => {
     if (event) {
       return `${event.homeTeam} vs ${event.awayTeam}`;
@@ -161,19 +200,25 @@ export default function EventRoomScreen() {
 
   const getEventSubtitle = () => {
     if (event) {
-      return event.sportTitle;
+      return event.isSample ? `${event.sportTitle} • Sample event` : event.sportTitle;
     }
     return "Live Event";
   };
 
   const getTotalPool = () => {
     const total = bets.reduce((sum, bet) => sum + bet.amount, 0);
-    return `$${total.toLocaleString()}`;
+    return `${total.toLocaleString()} chips`;
   };
 
   const getOddsDisplay = (bet: Bet) => {
-    return sportsDataService.formatOdds(bet.odds);
+    return `${bet.odds.toFixed(2)}x`;
   };
+
+  const myWallet = walletService.getAddress();
+  const isParticipant = (bet: Bet) =>
+    !!myWallet &&
+    (bet.creator.walletAddress.toLowerCase() === myWallet.toLowerCase() ||
+      bet.opponent?.walletAddress.toLowerCase() === myWallet.toLowerCase());
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
@@ -188,12 +233,7 @@ export default function EventRoomScreen() {
         <Text className="text-lg font-bold text-white" numberOfLines={1}>
           {event?.sportTitle || "Event Room"}
         </Text>
-        <Pressable
-          className="w-10 h-10 rounded-full items-center justify-center"
-          style={{ backgroundColor: "rgba(255,255,255,0.1)" }}
-        >
-          <Ionicons name="share-outline" size={20} color={Colors.foreground} />
-        </Pressable>
+        <View className="w-10 h-10" />
       </View>
 
       <View className="px-4 pb-3">
@@ -208,42 +248,13 @@ export default function EventRoomScreen() {
           />
           <View className="absolute inset-0 bg-black/50" />
           
-          {activeStreams.length > 0 ? (
-            <View className="items-center">
-              <View className="flex-row items-center mb-2">
-                <View className="w-3 h-3 rounded-full bg-red-500 mr-2" />
-                <Text className="text-white font-bold">LIVE STREAM AVAILABLE</Text>
-              </View>
-              <Pressable
-                onPress={() => router.push(`/stream/${activeStreams[0].streamId}`)}
-                className="px-6 py-3 rounded-xl flex-row items-center gap-2"
-                style={{ backgroundColor: Colors.secondary }}
-              >
-                <Ionicons name="play" size={20} color={Colors.secondaryForeground} />
-                <Text className="font-bold" style={{ color: Colors.secondaryForeground }}>
-                  Watch Stream
-                </Text>
-              </Pressable>
-              <Text className="text-xs mt-2" style={{ color: Colors.mutedForeground }}>
-                {activeStreams[0].viewerCount} watching • {activeStreams[0].hostNickname}
-              </Text>
-            </View>
-          ) : (
-            <View className="items-center">
-              <Ionicons name="radio-outline" size={48} color="rgba(255,255,255,0.6)" />
-              <Text className="text-white font-bold mt-2">No Active Streams</Text>
-              <Pressable
-                onPress={() => router.push('/host-stream')}
-                className="mt-3 px-6 py-3 rounded-xl flex-row items-center gap-2"
-                style={{ backgroundColor: Colors.primary }}
-              >
-                <Ionicons name="radio" size={20} color={Colors.primaryForeground} />
-                <Text className="font-bold" style={{ color: Colors.primaryForeground }}>
-                  Start Streaming
-                </Text>
-              </Pressable>
-            </View>
-          )}
+          <View className="items-center px-6">
+            <Ionicons name="people-outline" size={48} color="rgba(255,255,255,0.6)" />
+            <Text className="text-white font-bold mt-2">Viewing Party Room</Text>
+            <Text className="text-xs mt-2 text-center" style={{ color: Colors.mutedForeground }}>
+              Mesh chat and play-chip predictions. Live video streaming is not available in this beta.
+            </Text>
+          </View>
 
           <View
             className="absolute bottom-3 right-3 flex-row items-center px-2 py-1 rounded"
@@ -251,16 +262,6 @@ export default function EventRoomScreen() {
           >
             <View className="w-2 h-2 rounded-full bg-green-500 mr-2" />
             <Text className="text-xs text-white font-mono">{peerCount} peers connected</Text>
-          </View>
-          
-          <View
-            className="absolute bottom-3 left-3 flex-row items-center px-2 py-1 rounded"
-            style={{ backgroundColor: "rgba(0,0,0,0.7)" }}
-          >
-            <Ionicons name="radio" size={12} color={activeStreams.length > 0 ? Colors.secondary : Colors.mutedForeground} />
-            <Text className="text-xs ml-1" style={{ color: activeStreams.length > 0 ? Colors.secondary : Colors.mutedForeground }}>
-              {activeStreams.length} stream{activeStreams.length !== 1 ? 's' : ''}
-            </Text>
           </View>
         </View>
       </View>
@@ -293,7 +294,7 @@ export default function EventRoomScreen() {
         </View>
         <View className="items-end">
           <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
-            Pool Value
+            Play-chip pool
           </Text>
           <Text className="font-mono font-bold text-lg" style={{ color: Colors.green }}>
             {getTotalPool()}
@@ -314,13 +315,6 @@ export default function EventRoomScreen() {
             borderTopColor: "rgba(255,255,255,0.1)",
           }}
         >
-          <View
-            className="absolute top-0 inset-x-0 h-px"
-            style={{
-              backgroundColor: `${Colors.primary}50`,
-            }}
-          />
-
           <View className="flex-row p-3 gap-2">
             {(["chat", "bets", "stats"] as const).map((tab) => (
               <Pressable
@@ -363,12 +357,12 @@ export default function EventRoomScreen() {
                     <Ionicons name="chatbubbles-outline" size={48} color={Colors.mutedForeground} />
                     <Text className="text-white font-bold mt-4">No Messages Yet</Text>
                     <Text className="text-center mt-2" style={{ color: Colors.mutedForeground }}>
-                      Start chatting with peers in this event room
+                      Start chatting with peers in this event room. Long-press a message to mute, block, or report.
                     </Text>
                   </View>
                 ) : (
                   messages.map((msg) => (
-                    <View key={msg.id} className="mb-3">
+                    <Pressable key={msg.id} className="mb-3" onLongPress={() => openSafetyMenu(msg)}>
                       <View className="flex-row items-center gap-2 mb-1">
                         <Text 
                           className="font-bold text-sm" 
@@ -381,7 +375,7 @@ export default function EventRoomScreen() {
                         </Text>
                       </View>
                       <Text className="text-white">{msg.text}</Text>
-                    </View>
+                    </Pressable>
                   ))
                 )}
               </ScrollView>
@@ -419,9 +413,9 @@ export default function EventRoomScreen() {
                 {bets.length === 0 ? (
                   <View className="flex-1 items-center justify-center py-10">
                     <Ionicons name="trophy-outline" size={48} color={Colors.mutedForeground} />
-                    <Text className="text-white font-bold mt-4">No Bets Yet</Text>
+                    <Text className="text-white font-bold mt-4">No Predictions Yet</Text>
                     <Text className="text-center mt-2" style={{ color: Colors.mutedForeground }}>
-                      Create the first bet for this event
+                      Create the first play-chip prediction for this event
                     </Text>
                   </View>
                 ) : (
@@ -437,9 +431,14 @@ export default function EventRoomScreen() {
                     >
                       <View className="flex-row items-center justify-between mb-2">
                         <View className="flex-1">
-                          <Text className="font-bold text-white">{bet.proposition}</Text>
+                          <Text className="font-bold text-white">
+                            {bet.creatorSelection} vs {bet.opponentSelection}
+                          </Text>
                           <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
-                            by {bet.creator.nickname} • ${bet.amount}
+                            {bet.eventName}
+                          </Text>
+                          <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
+                            by {bet.creator.nickname} • {bet.amount} play chips
                           </Text>
                         </View>
                         <View 
@@ -454,7 +453,7 @@ export default function EventRoomScreen() {
                         </View>
                       </View>
                       
-                      {bet.status === 'open' && bet.creator.peerId !== bitchatService.localPeerId && (
+                      {bet.status === 'open' && bet.creator.walletAddress.toLowerCase() !== myWallet?.toLowerCase() && (
                         <Pressable
                           onPress={() => acceptBet(bet)}
                           className="py-2 rounded-lg items-center mt-2"
@@ -466,12 +465,56 @@ export default function EventRoomScreen() {
                         </Pressable>
                       )}
                       
-                      {bet.status === 'open' && bet.creator.peerId === bitchatService.localPeerId && (
+                      {bet.status === 'open' && bet.creator.walletAddress.toLowerCase() === myWallet?.toLowerCase() && (
                         <View className="py-2 rounded-lg items-center mt-2" style={{ backgroundColor: `${Colors.secondary}20` }}>
                           <Text className="font-bold" style={{ color: Colors.secondary }}>
-                            Your Bet @ {getOddsDisplay(bet)}
+                            Your prediction @ {getOddsDisplay(bet)}
                           </Text>
                         </View>
+                      )}
+
+                      {(bet.status === 'accepted' || bet.status === 'pending' || bet.status === 'disputed') && isParticipant(bet) && (
+                        <View className="mt-3 gap-2">
+                          <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
+                            {bet.proposedWinner
+                              ? `Proposed winner: ${bet.proposedWinner}. Both parties must confirm.`
+                              : 'Propose the winner. Settlement requires both parties to confirm.'}
+                          </Text>
+                          <View className="flex-row gap-2">
+                            {[bet.creatorSelection, bet.opponentSelection].map((selection) => (
+                              <Pressable
+                                key={selection}
+                                onPress={() => proposeWinner(bet, selection)}
+                                className="flex-1 py-2 rounded-lg items-center"
+                                style={{ backgroundColor: `${Colors.primary}20` }}
+                              >
+                                <Text className="text-xs font-bold" style={{ color: Colors.primary }} numberOfLines={1}>
+                                  {selection} wins
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                          {bet.proposedWinner && bet.proposedBy?.toLowerCase() !== myWallet?.toLowerCase() && (
+                            <Pressable
+                              onPress={() => confirmWinner(bet)}
+                              className="py-2 rounded-lg items-center"
+                              style={{ backgroundColor: Colors.green }}
+                            >
+                              <Text className="font-bold text-black">Confirm {bet.proposedWinner}</Text>
+                            </Pressable>
+                          )}
+                          {bet.status === 'disputed' && (
+                            <Text className="text-xs" style={{ color: Colors.yellow }}>
+                              The parties proposed different winners. Agree on one result to settle.
+                            </Text>
+                          )}
+                        </View>
+                      )}
+
+                      {bet.status === 'settled' && (
+                        <Text className="text-xs mt-2" style={{ color: Colors.green }}>
+                          Settled: {bet.winnerSelection || bet.proposedWinner} wins
+                        </Text>
                       )}
                     </View>
                   ))
@@ -483,10 +526,6 @@ export default function EventRoomScreen() {
                 className="flex-row items-center justify-center h-14 rounded-xl mb-4"
                 style={{
                   backgroundColor: Colors.secondary,
-                  shadowColor: Colors.secondary,
-                  shadowOffset: { width: 0, height: 0 },
-                  shadowOpacity: 0.4,
-                  shadowRadius: 15,
                 }}
               >
                 <Ionicons name="add" size={24} color={Colors.secondaryForeground} />
@@ -494,7 +533,7 @@ export default function EventRoomScreen() {
                   className="font-bold ml-2"
                   style={{ color: Colors.secondaryForeground }}
                 >
-                  Create P2P Bet
+                  Create Play-Chip Prediction
                 </Text>
               </Pressable>
             </View>
@@ -506,7 +545,7 @@ export default function EventRoomScreen() {
                 <View className="flex-1 p-4 rounded-xl" style={{ backgroundColor: `${Colors.primary}10` }}>
                   <Text className="text-xs" style={{ color: Colors.mutedForeground }}>Active Bets</Text>
                   <Text className="text-2xl font-bold" style={{ color: Colors.primary }}>
-                    {bets.filter(b => b.status === 'open' || b.status === 'accepted').length}
+                    {bets.filter(b => b.status === 'open' || b.status === 'accepted' || b.status === 'pending').length}
                   </Text>
                 </View>
                 <View className="flex-1 p-4 rounded-xl" style={{ backgroundColor: `${Colors.secondary}10` }}>
@@ -519,7 +558,7 @@ export default function EventRoomScreen() {
               
               <View className="flex-row gap-3 mb-4">
                 <View className="flex-1 p-4 rounded-xl" style={{ backgroundColor: `${Colors.green}10` }}>
-                  <Text className="text-xs" style={{ color: Colors.mutedForeground }}>Total Pool</Text>
+                  <Text className="text-xs" style={{ color: Colors.mutedForeground }}>Play-chip pool</Text>
                   <Text className="text-2xl font-bold" style={{ color: Colors.green }}>
                     {getTotalPool()}
                   </Text>
@@ -545,8 +584,8 @@ export default function EventRoomScreen() {
                       <Text className="text-white">{sportsDataService.formatTime(event.commenceTime)}</Text>
                     </View>
                     <View className="flex-row justify-between">
-                      <Text style={{ color: Colors.mutedForeground }}>Status</Text>
-                      <Text style={{ color: Colors.green }}>Active</Text>
+                      <Text style={{ color: Colors.mutedForeground }}>Source</Text>
+                      <Text style={{ color: Colors.green }}>{event.isSample ? 'Sample event' : 'Live odds'}</Text>
                     </View>
                   </View>
                 </View>

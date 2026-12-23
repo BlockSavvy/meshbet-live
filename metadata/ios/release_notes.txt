@@ -1,41 +1,16 @@
-Version 1.0.0 - Initial Release
+Version 1.0.0 - Viewing Party Beta
 
-Welcome to MeshBet Live! This first release includes:
+This release includes:
 
-• Bluetooth Mesh Networking
-  - Connect with nearby devices without internet
-  - Automatic peer discovery and connection
-  - Real-time status updates
+• Bluetooth mesh chat and nearby peer discovery
+• Event rooms for viewing parties
+• Play-chip predictions with signed create, accept, and mutual settlement
+• Local signing wallet with seed backup and emergency wipe
+• Sample events when live odds are not configured
+• Mute, block, and report controls for mesh chat
 
-• Cryptocurrency Wallet
-  - Generate secure HD wallet with 12-word recovery phrase
-  - Sign bets cryptographically
-  - Export and backup your wallet
-
-• Live Sports Betting
-  - Real-time odds for UFC, NFL, NBA, MLB, NHL, and Soccer
-  - Create and accept peer-to-peer bets
-  - View betting history and statistics
-
-• P2P Video Streaming
-  - Host live streams to your viewing party
-  - Watch streams from connected peers
-  - Quality selection (Low/Medium/High)
-
-• Push Notifications
-  - Get notified when you receive bet proposals
-  - Alerts when bets are accepted or settled
-  - Stream notifications from your network
-
-• On-Chain Transactions
-  - Send and receive cryptocurrency
-  - Escrow support for bet stakes
-  - Transaction history tracking
-
-Coming soon:
-- Multi-chain support
-- Enhanced streaming quality
-- Group betting pools
-- Social features
-
-Thank you for being an early adopter of MeshBet Live!
+Not included in this version:
+• Real-money wagering or cash-out
+• Escrow or on-chain settlement
+• Peer-to-peer video streaming
+• Pro subscriptions

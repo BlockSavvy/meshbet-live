@@ -240,7 +240,7 @@ export default function HomeScreen() {
               className="text-xs font-bold uppercase tracking-widest"
               style={{ color: Colors.mutedForeground }}
             >
-              Upcoming Events
+              {liveEvents.some((event) => event.isSample) ? 'Sample Events' : 'Upcoming Events'}
             </Text>
             <Pressable onPress={() => router.push("/(tabs)/events")}>
               <Text className="text-xs" style={{ color: Colors.primary }}>

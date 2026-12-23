@@ -8,7 +8,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web --port 5000",
     "dev": "EXPO_USE_FAST_RESOLVER=1 expo start --web --port 5000 --host tunnel",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "tsx --test tests/protocol.test.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -60,7 +62,9 @@
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",
+    "@types/node": "^26.6.12",
     "@types/react": "~19.1.10",
+    "tsx": "^4.23.16",
     "typescript": "~5.9.2"
   },
   "private": true

@@ -1,36 +1,19 @@
-MeshBet Live - Decentralized Sports Betting for Viewing Parties
+MeshBet Live is an offline-first viewing-party app for friends watching sports together.
 
-Join the future of social sports betting with MeshBet Live, the first mobile app that brings decentralized, peer-to-peer betting to your local viewing parties.
+Connect nearby phones over Bluetooth mesh chat, follow sample or live event listings, and make play-chip predictions with people in the same room.
 
 KEY FEATURES:
 
-BLUETOOTH MESH NETWORKING
-Connect with friends at bars, parties, and watch events using our revolutionary Bluetooth mesh technology. No internet? No problem. MeshBet works offline using direct peer-to-peer connections.
+BLUETOOTH MESH CHAT
+Discover nearby peers and chat during the game using Bluetooth mesh networking.
 
-LIVE SPORTS BETTING
-Place friendly wagers on UFC fights, NFL games, NBA matchups, MLB games, NHL matches, and soccer events. Real-time odds from major sportsbooks keep you informed.
+VIEWING-PARTY PREDICTIONS
+Create and accept play-chip predictions on UFC, NFL, NBA, MLB, NHL, and soccer events. Play chips have no cash value and cannot be withdrawn.
 
-CRYPTO-SECURED BETS
-Every bet is cryptographically signed using your personal HD wallet. No middlemen, no house edge - just fair peer-to-peer wagering between friends.
+SIGNED MESH ACTIONS
+Predictions are signed with a local wallet so peers can verify who created or accepted them.
 
-P2P VIDEO STREAMING
-Host and watch live streams directly through the mesh network. Share the viewing experience with your party, even without Wi-Fi.
+SAFETY CONTROLS
+Mute, block, or report peers from event-room chat.
 
-CYBERPUNK DESIGN
-Immerse yourself in our stunning neon-lit interface with cyan and magenta accents. MeshBet isn't just functional - it's beautiful.
-
-PERFECT FOR:
-• Sports bars and restaurants
-• House parties and game nights
-• Tailgating events
-• Any gathering where friends want to make the game more exciting
-
-SECURITY FIRST:
-• Your 12-word recovery phrase is stored securely on your device
-• All bets are verified with cryptographic signatures
-• No personal data is collected or stored on external servers
-• Full control of your wallet at all times
-
-Download MeshBet Live and transform how you experience sports with friends. The game just got more interesting.
-
-Note: MeshBet is for entertainment purposes only. Please gamble responsibly and only with friends you trust. Check your local laws regarding peer-to-peer wagering.
+MeshBet Live is for entertainment at viewing parties. It is not a real-money sportsbook, does not offer escrow, and does not stream live video in this version.
