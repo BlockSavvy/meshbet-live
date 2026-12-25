@@ -9,7 +9,7 @@
     "web": "expo start --web --port 5000",
     "dev": "EXPO_USE_FAST_RESOLVER=1 expo start --web --port 5000 --host tunnel",
     "lint": "eslint .",
-    "test": "tsx --test tests/protocol.test.ts tests/mesh-kit.test.ts tests/meshbet-mesh.test.ts",
+    "test": "tsx --test tests/protocol.test.ts tests/mesh-kit.test.ts tests/meshbet-mesh.test.ts tests/app-store-polish.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

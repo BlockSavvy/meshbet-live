@@ -1,4 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SAFETY_CONTACT_EMAIL } from '../legal';
+
+export { SAFETY_CONTACT_EMAIL };
 
 const STORAGE_KEYS = {
   BLOCKED: 'meshbet_blocked_peers',
@@ -98,4 +101,3 @@ class ModerationService {
 }
 
 export const moderationService = new ModerationService();
-export const SAFETY_CONTACT_EMAIL = 'safety@meshbet.live';

@@ -4,6 +4,12 @@ Offline-first viewing-party app for mesh chat and play-chip predictions. Built w
 
 Play chips have no cash value. This version does not offer real-money wagering, escrow, cash-out, or live video streaming.
 
+Privacy Policy: https://blocksavvy.github.io/meshbet-live/privacy/  
+Support: https://blocksavvy.github.io/meshbet-live/support/  
+Contact: aiyash84-n42h8h@mail.grokbot.com
+
+The static site lives in `docs/` for GitHub Pages from `main`.
+
 ## Quick Start
 
 ### Prerequisites

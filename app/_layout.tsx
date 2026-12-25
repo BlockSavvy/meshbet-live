@@ -6,7 +6,6 @@ import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { WebLayout } from "@/components/web";
-import { notificationService } from "@/lib/services/notifications";
 import { streamingService } from "@/lib/services/streaming";
 import { sportsDataService } from "@/lib/services/sportsData";
 import { walletService } from "@/lib/services/wallet";
@@ -46,7 +45,6 @@ export default function RootLayout() {
         await feeService.initialize();
         await subscriptionService.initialize();
         await bettingService.initialize();
-        await notificationService.initialize();
         await streamingService.initialize();
         await moderationService.initialize();
         console.log('[App] All services initialized');
@@ -56,10 +54,6 @@ export default function RootLayout() {
     };
     
     initializeServices();
-    
-    return () => {
-      notificationService.cleanup();
-    };
   }, []);
 
   useEffect(() => {

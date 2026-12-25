@@ -1,1 +1,1 @@
-Offline viewing-party chat and play-chip predictions over Bluetooth mesh. No cash-out, no live video streaming in this version.
+Bluetooth mesh chat and friendly play-chip predictions for sports viewing parties. Works offline with nearby phones. Play chips have no cash value.
