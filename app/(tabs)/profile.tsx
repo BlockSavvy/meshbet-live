@@ -1,10 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
-import { View, Text, Image, Pressable, ScrollView, RefreshControl } from "react-native";
+import { View, Text, Pressable, ScrollView, RefreshControl } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import { Header } from "@/components/layout/Header";
+import { LocalAvatar } from "@/components/LocalAvatar";
 import { ProBadge } from "@/components/ProBadge";
 import { UpgradeModal } from "@/components/UpgradeModal";
 import { Colors } from "@/constants/Colors";
@@ -117,10 +119,7 @@ export default function ProfileScreen() {
               shadowRadius: 15,
             }}
           >
-            <Image
-              source={{ uri: `https://api.dicebear.com/7.x/avataaars/png?seed=${username}` }}
-              className="w-full h-full rounded-full bg-black"
-            />
+            <LocalAvatar name={username} size={88} />
             <View
               className="absolute bottom-0 right-0 w-6 h-6 rounded-full items-center justify-center"
               style={{
@@ -282,7 +281,7 @@ export default function ProfileScreen() {
         </View>
 
         <Text className="text-center text-xs mb-8" style={{ color: Colors.mutedForeground }}>
-          MeshBet Live v0.2.0 (Beta)
+          MeshBet Live v{Constants.expoConfig?.version ?? "1.0.0"}
         </Text>
 
         <View className="h-24" />

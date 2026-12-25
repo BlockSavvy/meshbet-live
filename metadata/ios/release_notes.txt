@@ -1,16 +1,9 @@
-Version 1.0.0 - Viewing Party Beta
-
-This release includes:
+Welcome to MeshBet Live 1.0.
 
 • Bluetooth mesh chat and nearby peer discovery
 • Event rooms for viewing parties
-• Play-chip predictions with signed create, accept, and mutual settlement
-• Local signing wallet with seed backup and emergency wipe
-• Sample events when live odds are not configured
+• Play-chip predictions with signed create, accept, and two-party settlement
+• Local signing wallet with recovery phrase backup and Emergency Wipe
 • Mute, block, and report controls for mesh chat
 
-Not included in this version:
-• Real-money wagering or cash-out
-• Escrow or on-chain settlement
-• Peer-to-peer video streaming
-• Pro subscriptions
+Play chips have no cash value. No real-money wagering, escrow, or video streaming in this version.

@@ -1,4 +1,4 @@
-import { View, Text, Switch, Pressable, ScrollView, Alert, Platform, Modal } from "react-native";
+import { View, Text, Switch, Pressable, ScrollView, Alert, Platform, Modal, Linking } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Header } from "@/components/layout/Header";
@@ -8,7 +8,7 @@ import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { bitchatService } from "@/lib/services/bitchat";
 import { walletService } from "@/lib/services/wallet";
-import { SAFETY_CONTACT_EMAIL } from "@/lib/services/moderation";
+import { PRIVACY_POLICY_URL, SAFETY_CONTACT_EMAIL, SUPPORT_URL } from "@/lib/legal";
 
 const SETTINGS_KEY = 'app_settings';
 
@@ -295,7 +295,7 @@ export default function SettingsScreen() {
             <View className="flex-1">
               <Text className="font-bold text-white">Signed Predictions</Text>
               <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
-                Mesh chat broadcasts are signed by Bitchat. Private messages are encrypted.
+                Predictions and mesh messages are signed by your local wallet over Bluetooth mesh. Broadcast chat is visible to nearby devices.
               </Text>
             </View>
           </View>
@@ -341,6 +341,42 @@ export default function SettingsScreen() {
             Report abusive mesh chat to {SAFETY_CONTACT_EMAIL}. You can also block or mute peers from an event room.
           </Text>
         </View>
+
+        <Pressable
+          onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
+          className="rounded-xl p-4 flex-row items-center justify-between mb-3"
+          style={{
+            backgroundColor: Colors.card,
+            borderWidth: 1,
+            borderColor: "rgba(255,255,255,0.1)",
+          }}
+        >
+          <View>
+            <Text className="font-bold text-white">Privacy Policy</Text>
+            <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
+              How MeshBet Live handles local data
+            </Text>
+          </View>
+          <Ionicons name="open-outline" size={20} color={Colors.mutedForeground} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => Linking.openURL(SUPPORT_URL)}
+          className="rounded-xl p-4 flex-row items-center justify-between mb-3"
+          style={{
+            backgroundColor: Colors.card,
+            borderWidth: 1,
+            borderColor: "rgba(255,255,255,0.1)",
+          }}
+        >
+          <View>
+            <Text className="font-bold text-white">Support & Safety</Text>
+            <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
+              FAQ, Bluetooth help, and abuse reports
+            </Text>
+          </View>
+          <Ionicons name="open-outline" size={20} color={Colors.mutedForeground} />
+        </Pressable>
 
         <Pressable
           onPress={handleEmergencyWipe}

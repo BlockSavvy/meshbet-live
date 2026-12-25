@@ -1,10 +1,8 @@
 import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEYS = {
-  PUSH_TOKEN: 'meshbet_push_token',
   NOTIFICATIONS_ENABLED: 'meshbet_notifications_enabled',
 };
 
@@ -34,106 +32,35 @@ Notifications.setNotificationHandler({
 });
 
 class NotificationService {
-  private pushToken: string | null = null;
   private notificationListener: any = null;
   private responseListener: any = null;
   private notificationCallbacks: ((notification: Notifications.Notification) => void)[] = [];
   private responseCallbacks: ((response: Notifications.NotificationResponse) => void)[] = [];
 
   async initialize(): Promise<boolean> {
-    try {
-      const enabled = await this.requestPermissions();
-      if (!enabled) {
-        console.log('[Notifications] Permissions not granted');
-        return false;
-      }
-
-      await this.registerForPushNotifications();
-      this.setupListeners();
-      
-      console.log('[Notifications] Service initialized');
-      return true;
-    } catch (error) {
-      console.error('[Notifications] Failed to initialize:', error);
-      return false;
-    }
-  }
-
-  async requestPermissions(): Promise<boolean> {
-    if (Platform.OS === 'web') {
-      console.log('[Notifications] Web platform - using mock notifications');
-      return true;
-    }
-
-    if (!Device.isDevice) {
-      console.log('[Notifications] Not a physical device - notifications may not work');
-      return true;
-    }
-
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-
-    if (finalStatus !== 'granted') {
-      console.log('[Notifications] Permission not granted');
-      return false;
-    }
-
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'MeshBet Notifications',
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#00ffff',
-      });
-
-      await Notifications.setNotificationChannelAsync('bets', {
-        name: 'Betting Alerts',
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#ff00ff',
-      });
-    }
-
+    // v1 does not use push notifications. Do not prompt at launch or fetch an Expo push token.
+    this.setupListeners();
     return true;
   }
 
-  async registerForPushNotifications(): Promise<string | null> {
+  async hasPermission(): Promise<boolean> {
     if (Platform.OS === 'web') {
-      return null;
+      return false;
     }
 
-    try {
-      const tokenData = await Notifications.getExpoPushTokenAsync({
-        projectId: '6b24eab9-a29e-46d0-8520-84aaafbe3e07',
-      });
-      
-      this.pushToken = tokenData.data;
-      await AsyncStorage.setItem(STORAGE_KEYS.PUSH_TOKEN, this.pushToken);
-      
-      console.log('[Notifications] Push token:', this.pushToken);
-      return this.pushToken;
-    } catch (error) {
-      console.error('[Notifications] Failed to get push token:', error);
-      return null;
-    }
+    const { status } = await Notifications.getPermissionsAsync();
+    return status === 'granted';
   }
 
   private setupListeners(): void {
     this.notificationListener = Notifications.addNotificationReceivedListener(
       (notification) => {
-        console.log('[Notifications] Received:', notification);
         this.notificationCallbacks.forEach(cb => cb(notification));
       }
     );
 
     this.responseListener = Notifications.addNotificationResponseReceivedListener(
       (response) => {
-        console.log('[Notifications] User responded:', response);
         this.responseCallbacks.forEach(cb => cb(response));
       }
     );
@@ -141,8 +68,10 @@ class NotificationService {
 
   async sendLocalNotification(payload: NotificationPayload): Promise<string | null> {
     try {
-      const channelId = payload.type.startsWith('bet_') ? 'bets' : 'default';
-      
+      if (!(await this.hasPermission())) {
+        return null;
+      }
+
       const notificationId = await Notifications.scheduleNotificationAsync({
         content: {
           title: payload.title,
@@ -154,7 +83,6 @@ class NotificationService {
         trigger: null,
       });
 
-      console.log('[Notifications] Sent local notification:', notificationId);
       return notificationId;
     } catch (error) {
       console.error('[Notifications] Failed to send notification:', error);
@@ -165,8 +93,8 @@ class NotificationService {
   async notifyBetReceived(fromUser: string, amount: number, eventName: string): Promise<void> {
     await this.sendLocalNotification({
       type: 'bet_received',
-      title: 'New Bet Proposal',
-      body: `${fromUser} wants to bet $${amount} on ${eventName}`,
+      title: 'New Play-Chip Prediction',
+      body: `${fromUser} proposed ${amount} play chips on ${eventName}`,
       data: { fromUser, amount, eventName },
     });
   }
@@ -174,8 +102,8 @@ class NotificationService {
   async notifyBetAccepted(byUser: string, amount: number, eventName: string): Promise<void> {
     await this.sendLocalNotification({
       type: 'bet_accepted',
-      title: 'Bet Accepted!',
-      body: `${byUser} accepted your $${amount} bet on ${eventName}`,
+      title: 'Prediction Accepted',
+      body: `${byUser} accepted your ${amount} play-chip prediction on ${eventName}`,
       data: { byUser, amount, eventName },
     });
   }
@@ -183,10 +111,10 @@ class NotificationService {
   async notifyBetSettled(won: boolean, amount: number, eventName: string): Promise<void> {
     await this.sendLocalNotification({
       type: 'bet_settled',
-      title: won ? 'You Won!' : 'Bet Settled',
+      title: won ? 'Prediction Won' : 'Prediction Settled',
       body: won 
-        ? `Congratulations! You won $${amount * 2} on ${eventName}`
-        : `You lost $${amount} on ${eventName}. Better luck next time!`,
+        ? `You won ${amount} play chips on ${eventName}`
+        : `Your ${amount} play-chip prediction on ${eventName} was settled`,
       data: { won, amount, eventName },
     });
   }
@@ -194,7 +122,7 @@ class NotificationService {
   async notifyBetCancelled(reason: string): Promise<void> {
     await this.sendLocalNotification({
       type: 'bet_cancelled',
-      title: 'Bet Cancelled',
+      title: 'Prediction Cancelled',
       body: reason,
     });
   }
@@ -255,10 +183,6 @@ class NotificationService {
   async clearAllNotifications(): Promise<void> {
     await Notifications.dismissAllNotificationsAsync();
     await this.setBadgeCount(0);
-  }
-
-  getPushToken(): string | null {
-    return this.pushToken;
   }
 
   cleanup(): void {

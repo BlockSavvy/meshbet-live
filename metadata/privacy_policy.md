@@ -1,6 +1,8 @@
 # MeshBet Live Privacy Policy
 
-**Last Updated: December 23, 2026**
+**Last Updated: December 25, 2026**
+
+**Canonical URL:** https://blocksavvy.github.io/meshbet-live/privacy/
 
 ## Overview
 
@@ -26,6 +28,7 @@ All user data is stored locally on your device:
 - We do not collect payment or financial information
 - We do not use analytics or tracking services
 - We do not sell or share any user data with third parties
+- We do not send usernames to a third-party avatar service. Profile badges are generated locally on the device.
 
 ## Third-Party Services
 
@@ -38,8 +41,7 @@ If an Odds API key is configured, the app requests sports event and odds data. N
 MeshBet Live uses Bluetooth to discover nearby devices and exchange mesh chat plus signed prediction messages.
 
 - Broadcast mesh chat is readable by nearby compatible mesh clients.
-- Private mesh messages use the underlying Bitchat transport encryption when available.
-- Prediction messages are signed at the app layer.
+- Prediction messages are signed at the app layer by a local wallet.
 - This version does not send live video.
 
 ## Data Security
@@ -61,8 +63,9 @@ MeshBet Live is not intended for use by anyone under the age of 18.
 
 ## Contact Us
 
-Privacy: privacy@meshbet.live  
-Safety reports: safety@meshbet.live
+Privacy, support, and safety reports: aiyash84-n42h8h@mail.grokbot.com
+
+Support page: https://blocksavvy.github.io/meshbet-live/support/
 
 ## Jurisdiction
 

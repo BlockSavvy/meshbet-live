@@ -1,6 +1,6 @@
-MeshBet Live is an offline-first viewing-party app for friends watching sports together.
+MeshBet Live is an offline-first viewing-party app for friends watching sports and fights together.
 
-Connect nearby phones over Bluetooth mesh chat, follow sample or live event listings, and make play-chip predictions with people in the same room.
+Connect nearby phones over Bluetooth mesh chat, follow sample or live event listings, and make play-chip predictions with people in the same room. Play chips have no cash value.
 
 KEY FEATURES:
 
@@ -8,7 +8,7 @@ BLUETOOTH MESH CHAT
 Discover nearby peers and chat during the game using Bluetooth mesh networking.
 
 VIEWING-PARTY PREDICTIONS
-Create and accept play-chip predictions on UFC, NFL, NBA, MLB, NHL, and soccer events. Play chips have no cash value and cannot be withdrawn.
+Create and accept play-chip predictions on sports and fight events. Play chips have no cash value and cannot be withdrawn.
 
 SIGNED MESH ACTIONS
 Predictions are signed with a local wallet so peers can verify who created or accepted them.
