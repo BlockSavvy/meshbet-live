@@ -29,20 +29,25 @@ export default function MeshScanScreen() {
 
   useEffect(() => {
     const startScan = async () => {
-      if (!bitchatService.running) {
-        await bitchatService.startServices();
+      try {
+        if (!bitchatService.running) {
+          await bitchatService.startServices();
+        }
+
+        const existingPeers = bitchatService.connectedPeers;
+        if (existingPeers.length > 0) {
+          const displayPeers = existingPeers.map(peer => ({
+            ...peer,
+            strength: convertRssiToStrength(peer.rssi),
+          }));
+          setPeers(displayPeers);
+        }
+
+        await bitchatService.startDiscovery();
+      } catch (error) {
+        console.error('[Scan] Failed to start Bluetooth discovery:', error);
+        setScanning(false);
       }
-      
-      const existingPeers = bitchatService.connectedPeers;
-      if (existingPeers.length > 0) {
-        const displayPeers = existingPeers.map(peer => ({
-          ...peer,
-          strength: convertRssiToStrength(peer.rssi),
-        }));
-        setPeers(displayPeers);
-      }
-      
-      await bitchatService.startDiscovery();
     };
 
     startScan();
@@ -113,7 +118,11 @@ export default function MeshScanScreen() {
     setScanning(true);
     pulseAnim.setValue(0);
     rotateAnim.setValue(0);
-    await bitchatService.startDiscovery();
+    try {
+      await bitchatService.startDiscovery();
+    } catch (error) {
+      console.error('[Scan] Failed to restart Bluetooth discovery:', error);
+    }
     setTimeout(() => setScanning(false), 8000);
   };
 

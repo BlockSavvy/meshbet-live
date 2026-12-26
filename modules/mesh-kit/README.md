@@ -127,7 +127,7 @@ The config plugin writes:
 - iOS `NSBluetoothAlwaysUsageDescription` and `NSBluetoothPeripheralUsageDescription`
 - Android `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE`, plus legacy Bluetooth permissions
 
-Background BLE (`bluetooth-central` / `bluetooth-peripheral`) is intentionally not enabled by default. Add it only with a clear App Store justification. The iOS managers are created with restore identifiers so background restoration can be turned on later without rewriting the core.
+Background BLE (`bluetooth-central` / `bluetooth-peripheral`) is intentionally not enabled by default. Add it only with a clear App Store justification. iOS Core Bluetooth managers are created **without** restore identifiers unless those background modes are present. Passing `CBCentralManagerOptionRestoreIdentifierKey` or `CBPeripheralManagerOptionRestoreIdentifierKey` without the matching `UIBackgroundModes` entry causes an immediate `NSInternalInconsistencyException` on physical devices.
 
 ## Testing without Bluetooth
 

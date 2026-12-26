@@ -4,16 +4,14 @@ import Foundation
 
 protocol BluetoothMeshServiceDelegate: AnyObject {
   func meshService(_ service: BluetoothMeshService, didChangeState state: String)
-  func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any?])
-  func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any?])
-  func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any?])
+  func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any])
+  func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any])
+  func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any])
 }
 
 final class BluetoothMeshService: NSObject {
   static let defaultServiceUUID = CBUUID(string: "F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C")
   static let characteristicUUID = CBUUID(string: "A1B2C3D4-E5F6-7890-ABCD-EF1234567890")
-  static let restoreCentralID = "expo.modules.meshkit.central"
-  static let restorePeripheralID = "expo.modules.meshkit.peripheral"
 
   weak var delegate: BluetoothMeshServiceDelegate?
 
@@ -51,48 +49,52 @@ final class BluetoothMeshService: NSObject {
   }
 
   func start(nickname: String, meshId: String?) throws {
-    self.nickname = nickname
-    if let meshId, let uuid = UUID(uuidString: meshId) {
-      serviceUUID = CBUUID(nsuuid: uuid)
-    } else {
-      serviceUUID = BluetoothMeshService.defaultServiceUUID
+    try assertBluetoothUsageDescriptionsPresent()
+    let loadedIdentity = try IdentityStore.loadOrCreate()
+    queue.sync {
+      if running {
+        stopLocked()
+      }
+      self.nickname = nickname
+      if let meshId, let uuid = UUID(uuidString: meshId) {
+        serviceUUID = CBUUID(nsuuid: uuid)
+      } else {
+        serviceUUID = BluetoothMeshService.defaultServiceUUID
+      }
+      identity = loadedIdentity
+      running = true
+      emitState("starting")
     }
-    identity = try IdentityStore.loadOrCreate()
-    running = true
-    emitState("starting")
 
-    central = CBCentralManager(
+    // Foreground-only mesh: do not pass restore identifiers. iOS throws
+    // NSInternalInconsistencyException if CBCentralManager/CBPeripheralManager
+    // are created with restore IDs unless UIBackgroundModes includes
+    // bluetooth-central / bluetooth-peripheral.
+    // Create managers off the BLE queue so CoreBluetooth cannot deadlock
+    // if it synchronously queries that queue during initialization.
+    let nextCentral = CBCentralManager(
       delegate: self,
       queue: queue,
-      options: [CBCentralManagerOptionRestoreIdentifierKey: BluetoothMeshService.restoreCentralID]
+      options: [CBCentralManagerOptionShowPowerAlertKey: true]
     )
-    peripheralManager = CBPeripheralManager(
+    let nextPeripheral = CBPeripheralManager(
       delegate: self,
       queue: queue,
-      options: [CBPeripheralManagerOptionRestoreIdentifierKey: BluetoothMeshService.restorePeripheralID]
+      options: nil
     )
-    startAnnounceTimer()
-    emitState("scanning")
+    queue.sync {
+      guard running else { return }
+      central = nextCentral
+      peripheralManager = nextPeripheral
+      startAnnounceTimer()
+      emitState("scanning")
+    }
   }
 
   func stop() {
-    running = false
-    announceTimer?.cancel()
-    announceTimer = nil
-    sendLeave()
-    central?.stopScan()
-    for peripheral in connectedCentrals.values {
-      central?.cancelPeripheralConnection(peripheral)
+    queue.sync {
+      stopLocked()
     }
-    peripheralManager?.stopAdvertising()
-    peripheralManager?.removeAllServices()
-    discovered.removeAll()
-    connectedCentrals.removeAll()
-    subscribedCentrals.removeAll()
-    writeCharacteristics.removeAll()
-    peers.removeAll()
-    sessions.removeAll()
-    emitState("stopped")
   }
 
   func sendBroadcast(_ content: String, channel: String?) {
@@ -107,28 +109,25 @@ final class BluetoothMeshService: NSObject {
     }
   }
 
-  func currentPeers() -> [[String: Any?]] {
-    peers.values.map { peer in
-      [
-        "peerID": peer.peerID,
-        "nickname": peer.nickname,
-        "rssi": peer.rssi,
-        "fingerprint": SHA256.hash(data: peer.noisePublicKey).map { String(format: "%02x", $0) }.joined(),
-      ]
+  func currentPeers() -> [[String: Any]] {
+    queue.sync {
+      peers.values.map { peerPayload($0) }
     }
   }
 
-  func localIdentity() -> [String: Any?] {
-    guard let identity else {
-      return ["peerID": "", "nickname": nickname]
+  func localIdentity() -> [String: Any] {
+    queue.sync {
+      guard let identity else {
+        return ["peerID": "", "nickname": nickname]
+      }
+      return [
+        "peerID": identity.peerIDHex,
+        "nickname": nickname,
+        "fingerprint": identity.fingerprint,
+        "noisePublicKey": BinaryProtocol.hex(identity.noisePublicKey),
+        "signingPublicKey": BinaryProtocol.hex(identity.signingPublicKey),
+      ]
     }
-    return [
-      "peerID": identity.peerIDHex,
-      "nickname": nickname,
-      "fingerprint": identity.fingerprint,
-      "noisePublicKey": BinaryProtocol.hex(identity.noisePublicKey),
-      "signingPublicKey": BinaryProtocol.hex(identity.signingPublicKey),
-    ]
   }
 
   private func startAnnounceTimer() {
@@ -347,13 +346,8 @@ final class BluetoothMeshService: NSObject {
       signingPublicKey: announce.signingPublicKey,
       lastSeen: Date()
     )
-    if isNew {
-      delegate?.meshService(self, didConnect: [
-        "peerID": peerID,
-        "nickname": announce.nickname,
-        "rssi": rssi,
-        "fingerprint": SHA256.hash(data: announce.noisePublicKey).map { String(format: "%02x", $0) }.joined(),
-      ])
+    if isNew, let record = peers[peerID] {
+      delegate?.meshService(self, didConnect: peerPayload(record))
     }
   }
 
@@ -364,7 +358,7 @@ final class BluetoothMeshService: NSObject {
     delegate?.meshService(self, didDisconnect: [
       "peerID": peer.peerID,
       "nickname": peer.nickname,
-    ])
+    ] as [String: Any])
   }
 
   private func handlePublicMessage(_ packet: MeshPacket) {
@@ -502,7 +496,7 @@ final class BluetoothMeshService: NSObject {
     timestamp: UInt64,
     channel: String?
   ) {
-    var payload: [String: Any?] = [
+    var payload: [String: Any] = [
       "id": "\(senderPeerID)-\(timestamp)-\(content.hashValue)",
       "content": content,
       "senderPeerID": senderPeerID,
@@ -545,24 +539,89 @@ final class BluetoothMeshService: NSObject {
   private func nowMillis() -> UInt64 {
     UInt64(Date().timeIntervalSince1970 * 1000)
   }
+
+  private func stopLocked() {
+    guard running || central != nil || peripheralManager != nil else {
+      emitState("stopped")
+      return
+    }
+    running = false
+    announceTimer?.cancel()
+    announceTimer = nil
+    sendLeave()
+    central?.stopScan()
+    for peripheral in connectedCentrals.values {
+      central?.cancelPeripheralConnection(peripheral)
+    }
+    peripheralManager?.stopAdvertising()
+    peripheralManager?.removeAllServices()
+    discovered.removeAll()
+    connectedCentrals.removeAll()
+    subscribedCentrals.removeAll()
+    writeCharacteristics.removeAll()
+    inboundBuffers.removeAll()
+    peers.removeAll()
+    sessions.removeAll()
+    pendingPrivate.removeAll()
+    meshCharacteristic = nil
+    central = nil
+    peripheralManager = nil
+    emitState("stopped")
+  }
+
+  private func peerPayload(_ peer: PeerRecord) -> [String: Any] {
+    var payload: [String: Any] = [
+      "peerID": peer.peerID,
+      "nickname": peer.nickname,
+      "fingerprint": SHA256.hash(data: peer.noisePublicKey).map { String(format: "%02x", $0) }.joined(),
+    ]
+    if let rssi = peer.rssi {
+      payload["rssi"] = rssi
+    }
+    return payload
+  }
+
+  private func assertBluetoothUsageDescriptionsPresent() throws {
+    let info = Bundle.main.infoDictionary ?? [:]
+    let always = (info["NSBluetoothAlwaysUsageDescription"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let peripheral = (info["NSBluetoothPeripheralUsageDescription"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if always.isEmpty {
+      throw NSError(
+        domain: "MeshKit.Bluetooth",
+        code: 1,
+        userInfo: [NSLocalizedDescriptionKey: "Missing NSBluetoothAlwaysUsageDescription in Info.plist"]
+      )
+    }
+    if peripheral.isEmpty {
+      throw NSError(
+        domain: "MeshKit.Bluetooth",
+        code: 2,
+        userInfo: [NSLocalizedDescriptionKey: "Missing NSBluetoothPeripheralUsageDescription in Info.plist"]
+      )
+    }
+  }
+
+  private func bluetoothStateName(_ state: CBManagerState) -> String {
+    switch state {
+    case .poweredOn: return "scanning"
+    case .poweredOff: return "error"
+    case .unauthorized: return "error"
+    case .unsupported: return "error"
+    case .resetting: return "starting"
+    case .unknown: return "starting"
+    @unknown default: return "error"
+    }
+  }
 }
 
 extension BluetoothMeshService: CBCentralManagerDelegate {
   func centralManagerDidUpdateState(_ central: CBCentralManager) {
-    guard running, central.state == .poweredOn else { return }
+    guard running else { return }
+    emitState(bluetoothStateName(central.state))
+    guard central.state == .poweredOn else { return }
     central.scanForPeripherals(withServices: [serviceUUID], options: [
       CBCentralManagerScanOptionAllowDuplicatesKey: false,
     ])
-  }
-
-  func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
-    if let peripherals = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] {
-      for peripheral in peripherals {
-        discovered[peripheral.identifier] = peripheral
-        peripheral.delegate = self
-        connectedCentrals[peripheral.identifier] = peripheral
-      }
-    }
   }
 
   func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {
@@ -612,7 +671,11 @@ extension BluetoothMeshService: CBPeripheralDelegate {
 
 extension BluetoothMeshService: CBPeripheralManagerDelegate {
   func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
-    guard running, peripheral.state == .poweredOn else { return }
+    guard running else { return }
+    if peripheral.state != .poweredOn {
+      emitState(bluetoothStateName(peripheral.state))
+      return
+    }
     let characteristic = CBMutableCharacteristic(
       type: BluetoothMeshService.characteristicUUID,
       properties: [.read, .write, .writeWithoutResponse, .notify],
@@ -622,16 +685,12 @@ extension BluetoothMeshService: CBPeripheralManagerDelegate {
     meshCharacteristic = characteristic
     let service = CBMutableService(type: serviceUUID, primary: true)
     service.characteristics = [characteristic]
+    peripheral.removeAllServices()
     peripheral.add(service)
   }
 
-  func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
-    if let services = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] {
-      meshCharacteristic = services.first?.characteristics?.first as? CBMutableCharacteristic
-    }
-  }
-
   func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
+    guard running, error == nil else { return }
     peripheral.startAdvertising([
       CBAdvertisementDataServiceUUIDsKey: [serviceUUID],
       CBAdvertisementDataLocalNameKey: String(nickname.prefix(8)),
@@ -654,5 +713,10 @@ extension BluetoothMeshService: CBPeripheralManagerDelegate {
       }
       peripheral.respond(to: request, withResult: .success)
     }
+  }
+
+  func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {
+    request.value = Data()
+    peripheral.respond(to: request, withResult: .success)
   }
 }

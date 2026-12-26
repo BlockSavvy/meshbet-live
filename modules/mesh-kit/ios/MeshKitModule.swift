@@ -32,11 +32,11 @@ public class MeshKitModule: Module, BluetoothMeshServiceDelegate {
       return true
     }
 
-    AsyncFunction("getPeers") { () -> [[String: Any?]] in
+    AsyncFunction("getPeers") { () -> [[String: Any]] in
       self.meshService?.currentPeers() ?? []
     }
 
-    AsyncFunction("getLocalIdentity") { () -> [String: Any?] in
+    AsyncFunction("getLocalIdentity") { () -> [String: Any] in
       self.meshService?.localIdentity() ?? [:]
     }
 
@@ -47,18 +47,53 @@ public class MeshKitModule: Module, BluetoothMeshServiceDelegate {
   }
 
   func meshService(_ service: BluetoothMeshService, didChangeState state: String) {
-    sendEvent("onStateChanged", ["state": state])
+    emit("onStateChanged", ["state": state])
   }
 
-  func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any?]) {
-    sendEvent("onPeerConnected", peer)
+  func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any]) {
+    emit("onPeerConnected", peer)
   }
 
-  func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any?]) {
-    sendEvent("onPeerDisconnected", peer)
+  func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any]) {
+    emit("onPeerDisconnected", peer)
   }
 
-  func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any?]) {
-    sendEvent("onMessageReceived", message)
+  func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any]) {
+    emit("onMessageReceived", message)
+  }
+
+  private func emit(_ name: String, _ body: [String: Any]) {
+    let payload = Self.jsonSafe(body)
+    if Thread.isMainThread {
+      sendEvent(name, payload)
+    } else {
+      DispatchQueue.main.async { [weak self] in
+        self?.sendEvent(name, payload)
+      }
+    }
+  }
+
+  /// Drop nils and non-JSON values so Expo event conversion cannot trap.
+  private static func jsonSafe(_ body: [String: Any]) -> [String: Any?] {
+    var payload: [String: Any?] = [:]
+    for (key, value) in body {
+      switch value {
+      case is NSNull:
+        continue
+      case let bool as Bool:
+        payload[key] = bool
+      case let string as String:
+        payload[key] = string
+      case let int as Int:
+        payload[key] = int
+      case let double as Double:
+        payload[key] = double
+      case let number as NSNumber:
+        payload[key] = number
+      default:
+        continue
+      }
+    }
+    return payload
   }
 }
