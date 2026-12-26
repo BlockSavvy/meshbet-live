@@ -2,6 +2,7 @@ import type {
   MeshLocalIdentity,
   MeshPeer,
   MeshReceivedMessage,
+  MeshBluetoothStatus,
   MeshStartOptions,
   MeshState,
   MeshUnsubscribe,
@@ -16,10 +17,12 @@ export interface MeshTransport {
   getPeers(): Promise<MeshPeer[]>;
   getLocalIdentity(): Promise<MeshLocalIdentity>;
   getState(): MeshState;
+  getBluetoothStatus(): MeshBluetoothStatus;
   onPeerConnected(listener: (peer: MeshPeer) => void): MeshUnsubscribe;
   onPeerDisconnected(listener: (peer: MeshPeer) => void): MeshUnsubscribe;
   onMessageReceived(listener: (message: MeshReceivedMessage) => void): MeshUnsubscribe;
   onStateChanged(listener: (state: MeshState) => void): MeshUnsubscribe;
+  onBluetoothStatusChanged(listener: (status: MeshBluetoothStatus) => void): MeshUnsubscribe;
 }
 
 export function createListenerBag<T>() {

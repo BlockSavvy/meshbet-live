@@ -1,5 +1,6 @@
 import { createListenerBag, type MeshTransport } from './MeshTransport';
 import type {
+  MeshBluetoothStatus,
   MeshLocalIdentity,
   MeshPeer,
   MeshReceivedMessage,
@@ -232,10 +233,12 @@ export class InMemoryMeshBus {
 export class InMemoryMeshTransport implements MeshTransport {
   readonly kind: string = 'in-memory';
   private state: MeshState = 'idle';
+  private bluetoothStatus: MeshBluetoothStatus = 'unknown';
   private readonly peerConnected = createListenerBag<MeshPeer>();
   private readonly peerDisconnected = createListenerBag<MeshPeer>();
   private readonly messageReceived = createListenerBag<MeshReceivedMessage>();
   private readonly stateChanged = createListenerBag<MeshState>();
+  private readonly bluetoothStatusChanged = createListenerBag<MeshBluetoothStatus>();
   private readonly knownPeers = new Map<string, MeshPeer>();
 
   constructor(
@@ -246,14 +249,17 @@ export class InMemoryMeshTransport implements MeshTransport {
   async start(options: MeshStartOptions): Promise<void> {
     this.identity = { ...this.identity, nickname: options.nickname };
     this.bus.updateIdentity(this.identity);
+    this.setBluetoothStatus('poweredOn');
     this.setState('starting');
     this.bus.markStarted(this.identity.peerID, true);
+    this.setState('scanning');
     this.setState('connected');
   }
 
   async stop(): Promise<void> {
     this.bus.markStarted(this.identity.peerID, false);
     this.knownPeers.clear();
+    this.setBluetoothStatus('unknown');
     this.setState('stopped');
   }
 
@@ -277,6 +283,10 @@ export class InMemoryMeshTransport implements MeshTransport {
     return this.state;
   }
 
+  getBluetoothStatus(): MeshBluetoothStatus {
+    return this.bluetoothStatus;
+  }
+
   onPeerConnected(listener: (peer: MeshPeer) => void): MeshUnsubscribe {
     return this.peerConnected.add(listener);
   }
@@ -291,6 +301,10 @@ export class InMemoryMeshTransport implements MeshTransport {
 
   onStateChanged(listener: (state: MeshState) => void): MeshUnsubscribe {
     return this.stateChanged.add(listener);
+  }
+
+  onBluetoothStatusChanged(listener: (status: MeshBluetoothStatus) => void): MeshUnsubscribe {
+    return this.bluetoothStatusChanged.add(listener);
   }
 
   receive(message: MeshReceivedMessage): void {
@@ -321,5 +335,10 @@ export class InMemoryMeshTransport implements MeshTransport {
   private setState(state: MeshState): void {
     this.state = state;
     this.stateChanged.emit(state);
+  }
+
+  private setBluetoothStatus(status: MeshBluetoothStatus): void {
+    this.bluetoothStatus = status;
+    this.bluetoothStatusChanged.emit(status);
   }
 }

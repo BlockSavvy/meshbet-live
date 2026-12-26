@@ -1,13 +1,17 @@
 import { createListenerBag, type MeshTransport } from './MeshTransport';
 import { loadNativeMeshKit, type NativeMeshKitModule } from '../native/MeshKitModule';
 import {
+  bluetoothStatusFromMeshState,
+  sanitizeNativeBluetoothStatus,
   sanitizeNativeIdentity,
   sanitizeNativeMessage,
   sanitizeNativePeer,
   sanitizeNativePeers,
-  sanitizeNativeState,
+  sanitizeNativeStateEvent,
+  stateAfterNativeStart,
 } from '../native/nativePayload';
 import type {
+  MeshBluetoothStatus,
   MeshLocalIdentity,
   MeshPeer,
   MeshReceivedMessage,
@@ -19,6 +23,7 @@ import type {
 export class NativeMeshTransport implements MeshTransport {
   readonly kind = 'native';
   private state: MeshState = 'idle';
+  private bluetoothStatus: MeshBluetoothStatus = 'unknown';
   private native: NativeMeshKitModule | null = null;
   private nickname = '';
   private identity: MeshLocalIdentity = { peerID: 'native-local', nickname: '' };
@@ -27,6 +32,7 @@ export class NativeMeshTransport implements MeshTransport {
   private readonly peerDisconnected = createListenerBag<MeshPeer>();
   private readonly messageReceived = createListenerBag<MeshReceivedMessage>();
   private readonly stateChanged = createListenerBag<MeshState>();
+  private readonly bluetoothStatusChanged = createListenerBag<MeshBluetoothStatus>();
 
   async start(options: MeshStartOptions): Promise<void> {
     this.native = loadNativeMeshKit();
@@ -34,13 +40,17 @@ export class NativeMeshTransport implements MeshTransport {
       throw new Error('MeshKit native module is not available in this build');
     }
     this.nickname = options.nickname;
+    this.setBluetoothStatus('unknown');
     this.setState('starting');
     this.clearNativeSubscriptions();
     this.bindNativeEvents(this.native);
     try {
       await this.native.start(options.nickname, options.meshId ?? null);
       this.identity = sanitizeNativeIdentity(await this.native.getLocalIdentity(), this.nickname);
-      this.setState('scanning');
+      await this.refreshBluetoothStatus();
+      // Native start() returns as soon as Core Bluetooth managers exist. Keep the
+      // radio-reported state instead of treating that return as scan completion.
+      this.setState(stateAfterNativeStart(this.state, this.bluetoothStatus));
     } catch (error) {
       this.clearNativeSubscriptions();
       this.setState('error');
@@ -53,6 +63,7 @@ export class NativeMeshTransport implements MeshTransport {
     if (this.native) {
       await this.native.stop();
     }
+    this.setBluetoothStatus('unknown');
     this.setState('stopped');
   }
 
@@ -83,6 +94,10 @@ export class NativeMeshTransport implements MeshTransport {
     return this.state;
   }
 
+  getBluetoothStatus(): MeshBluetoothStatus {
+    return this.bluetoothStatus;
+  }
+
   onPeerConnected(listener: (peer: MeshPeer) => void): MeshUnsubscribe {
     return this.peerConnected.add(listener);
   }
@@ -97,6 +112,10 @@ export class NativeMeshTransport implements MeshTransport {
 
   onStateChanged(listener: (state: MeshState) => void): MeshUnsubscribe {
     return this.stateChanged.add(listener);
+  }
+
+  onBluetoothStatusChanged(listener: (status: MeshBluetoothStatus) => void): MeshUnsubscribe {
+    return this.bluetoothStatusChanged.add(listener);
   }
 
   private bindNativeEvents(native: NativeMeshKitModule): void {
@@ -133,12 +152,32 @@ export class NativeMeshTransport implements MeshTransport {
     );
     this.subscriptions.push(
       emitter.addListener('onStateChanged', (event: unknown) => {
-        const state = sanitizeNativeState(event);
-        if (state) {
-          this.setState(state);
+        const parsed = sanitizeNativeStateEvent(event);
+        if (!parsed) {
+          return;
         }
+        if (parsed.bluetooth) {
+          this.setBluetoothStatus(parsed.bluetooth);
+        } else {
+          this.setBluetoothStatus(bluetoothStatusFromMeshState(parsed.state));
+        }
+        this.setState(parsed.state);
       })
     );
+  }
+
+  private async refreshBluetoothStatus(): Promise<void> {
+    if (!this.native?.getBluetoothStatus) {
+      return;
+    }
+    try {
+      const status = sanitizeNativeBluetoothStatus(await this.native.getBluetoothStatus());
+      if (status) {
+        this.setBluetoothStatus(status);
+      }
+    } catch {
+      // Older native builds may not expose adapter status yet.
+    }
   }
 
   private clearNativeSubscriptions(): void {
@@ -155,5 +194,13 @@ export class NativeMeshTransport implements MeshTransport {
   private setState(state: MeshState): void {
     this.state = state;
     this.stateChanged.emit(state);
+  }
+
+  private setBluetoothStatus(status: MeshBluetoothStatus): void {
+    if (this.bluetoothStatus === status) {
+      return;
+    }
+    this.bluetoothStatus = status;
+    this.bluetoothStatusChanged.emit(status);
   }
 }

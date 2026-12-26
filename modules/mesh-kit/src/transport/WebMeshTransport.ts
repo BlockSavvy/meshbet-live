@@ -1,5 +1,6 @@
 import { createListenerBag, type MeshTransport } from './MeshTransport';
 import type {
+  MeshBluetoothStatus,
   MeshLocalIdentity,
   MeshPeer,
   MeshReceivedMessage,
@@ -29,9 +30,12 @@ export class WebMeshTransport implements MeshTransport {
   private readonly peerDisconnected = createListenerBag<MeshPeer>();
   private readonly messageReceived = createListenerBag<MeshReceivedMessage>();
   private readonly stateChanged = createListenerBag<MeshState>();
+  private readonly bluetoothStatusChanged = createListenerBag<MeshBluetoothStatus>();
+  private bluetoothStatus: MeshBluetoothStatus = 'unknown';
 
   async start(options: MeshStartOptions): Promise<void> {
     this.nickname = options.nickname;
+    this.setBluetoothStatus('poweredOn');
     this.setState('starting');
     this.setState('scanning');
     DEMO_PEERS.forEach((peer, index) => {
@@ -50,6 +54,7 @@ export class WebMeshTransport implements MeshTransport {
     this.timers.forEach(clearTimeout);
     this.timers = [];
     this.peers.clear();
+    this.setBluetoothStatus('unknown');
     this.setState('stopped');
   }
 
@@ -77,6 +82,10 @@ export class WebMeshTransport implements MeshTransport {
     return this.state;
   }
 
+  getBluetoothStatus(): MeshBluetoothStatus {
+    return this.bluetoothStatus;
+  }
+
   onPeerConnected(listener: (peer: MeshPeer) => void): MeshUnsubscribe {
     return this.peerConnected.add(listener);
   }
@@ -91,6 +100,10 @@ export class WebMeshTransport implements MeshTransport {
 
   onStateChanged(listener: (state: MeshState) => void): MeshUnsubscribe {
     return this.stateChanged.add(listener);
+  }
+
+  onBluetoothStatusChanged(listener: (status: MeshBluetoothStatus) => void): MeshUnsubscribe {
+    return this.bluetoothStatusChanged.add(listener);
   }
 
   private localMessage(content: string, isPrivate: boolean, channel?: string): MeshReceivedMessage {
@@ -114,5 +127,10 @@ export class WebMeshTransport implements MeshTransport {
   private setState(state: MeshState): void {
     this.state = state;
     this.stateChanged.emit(state);
+  }
+
+  private setBluetoothStatus(status: MeshBluetoothStatus): void {
+    this.bluetoothStatus = status;
+    this.bluetoothStatusChanged.emit(status);
   }
 }

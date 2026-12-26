@@ -40,14 +40,18 @@ public class MeshKitModule: Module, BluetoothMeshServiceDelegate {
       self.meshService?.localIdentity() ?? [:]
     }
 
+    AsyncFunction("getBluetoothStatus") { () -> String in
+      self.meshService?.bluetoothStatus() ?? "unknown"
+    }
+
     AsyncFunction("wipeIdentity") { () -> Bool in
       IdentityStore.wipe()
       return true
     }
   }
 
-  func meshService(_ service: BluetoothMeshService, didChangeState state: String) {
-    emit("onStateChanged", ["state": state])
+  func meshService(_ service: BluetoothMeshService, didChangeState state: String, bluetooth: String) {
+    emit("onStateChanged", ["state": state, "bluetooth": bluetooth])
   }
 
   func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any]) {

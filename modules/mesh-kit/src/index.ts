@@ -1,4 +1,5 @@
 export type {
+  MeshBluetoothStatus,
   MeshLocalIdentity,
   MeshPeer,
   MeshReceivedMessage,
@@ -20,6 +21,9 @@ export {
   sanitizeNativePeer,
   sanitizeNativePeers,
   sanitizeNativeState,
+  sanitizeNativeBluetoothStatus,
+  sanitizeNativeStateEvent,
+  stateAfterNativeStart,
 } from './native/nativePayload';
 
 export {

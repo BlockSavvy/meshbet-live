@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 protocol BluetoothMeshServiceDelegate: AnyObject {
-  func meshService(_ service: BluetoothMeshService, didChangeState state: String)
+  func meshService(_ service: BluetoothMeshService, didChangeState state: String, bluetooth: String)
   func meshService(_ service: BluetoothMeshService, didConnect peer: [String: Any])
   func meshService(_ service: BluetoothMeshService, didDisconnect peer: [String: Any])
   func meshService(_ service: BluetoothMeshService, didReceive message: [String: Any])
@@ -63,7 +63,7 @@ final class BluetoothMeshService: NSObject {
       }
       identity = loadedIdentity
       running = true
-      emitState("starting")
+      emitState("starting", bluetooth: "unknown")
     }
 
     // Foreground-only mesh: do not pass restore identifiers. iOS throws
@@ -87,7 +87,9 @@ final class BluetoothMeshService: NSObject {
       central = nextCentral
       peripheralManager = nextPeripheral
       startAnnounceTimer()
-      emitState("scanning")
+      // Stay in starting until Core Bluetooth reports poweredOn. start() returning
+      // only means the managers exist; scanning begins in centralManagerDidUpdateState.
+      emitState(bluetoothStateName(nextCentral.state), bluetooth: bluetoothAdapterName(nextCentral.state))
     }
   }
 
@@ -112,6 +114,18 @@ final class BluetoothMeshService: NSObject {
   func currentPeers() -> [[String: Any]] {
     queue.sync {
       peers.values.map { peerPayload($0) }
+    }
+  }
+
+  func bluetoothStatus() -> String {
+    queue.sync {
+      if let central {
+        return bluetoothAdapterName(central.state)
+      }
+      if let peripheralManager {
+        return bluetoothAdapterName(peripheralManager.state)
+      }
+      return running ? "unknown" : "unknown"
     }
   }
 
@@ -519,8 +533,19 @@ final class BluetoothMeshService: NSObject {
     _ = (content, channel, isPrivate, encrypted, ttl)
   }
 
-  private func emitState(_ state: String) {
-    delegate?.meshService(self, didChangeState: state)
+  private func emitState(_ state: String, bluetooth: String? = nil) {
+    let adapter = bluetooth ?? currentBluetoothStatusLocked()
+    delegate?.meshService(self, didChangeState: state, bluetooth: adapter)
+  }
+
+  private func currentBluetoothStatusLocked() -> String {
+    if let central {
+      return bluetoothAdapterName(central.state)
+    }
+    if let peripheralManager {
+      return bluetoothAdapterName(peripheralManager.state)
+    }
+    return "unknown"
   }
 
   private func seenKey(_ packet: MeshPacket) -> String {
@@ -542,7 +567,7 @@ final class BluetoothMeshService: NSObject {
 
   private func stopLocked() {
     guard running || central != nil || peripheralManager != nil else {
-      emitState("stopped")
+      emitState("stopped", bluetooth: "unknown")
       return
     }
     running = false
@@ -612,12 +637,24 @@ final class BluetoothMeshService: NSObject {
     @unknown default: return "error"
     }
   }
+
+  private func bluetoothAdapterName(_ state: CBManagerState) -> String {
+    switch state {
+    case .poweredOn: return "poweredOn"
+    case .poweredOff: return "poweredOff"
+    case .unauthorized: return "unauthorized"
+    case .unsupported: return "unsupported"
+    case .resetting: return "resetting"
+    case .unknown: return "unknown"
+    @unknown default: return "unknown"
+    }
+  }
 }
 
 extension BluetoothMeshService: CBCentralManagerDelegate {
   func centralManagerDidUpdateState(_ central: CBCentralManager) {
     guard running else { return }
-    emitState(bluetoothStateName(central.state))
+    emitState(bluetoothStateName(central.state), bluetooth: bluetoothAdapterName(central.state))
     guard central.state == .poweredOn else { return }
     central.scanForPeripherals(withServices: [serviceUUID], options: [
       CBCentralManagerScanOptionAllowDuplicatesKey: false,
@@ -635,7 +672,7 @@ extension BluetoothMeshService: CBCentralManagerDelegate {
   func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
     connectedCentrals[peripheral.identifier] = peripheral
     peripheral.discoverServices([serviceUUID])
-    emitState("connected")
+    emitState("connected", bluetooth: "poweredOn")
   }
 
   func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
@@ -673,7 +710,7 @@ extension BluetoothMeshService: CBPeripheralManagerDelegate {
   func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
     guard running else { return }
     if peripheral.state != .poweredOn {
-      emitState(bluetoothStateName(peripheral.state))
+      emitState(bluetoothStateName(peripheral.state), bluetooth: bluetoothAdapterName(peripheral.state))
       return
     }
     let characteristic = CBMutableCharacteristic(
