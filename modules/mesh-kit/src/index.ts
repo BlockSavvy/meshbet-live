@@ -14,6 +14,13 @@ export { LoopbackMeshTransport } from './transport/LoopbackMeshTransport';
 export { WebMeshTransport } from './transport/WebMeshTransport';
 export { NativeMeshTransport } from './transport/NativeMeshTransport';
 export { createDefaultTransport } from './createTransport';
+export {
+  sanitizeNativeIdentity,
+  sanitizeNativeMessage,
+  sanitizeNativePeer,
+  sanitizeNativePeers,
+  sanitizeNativeState,
+} from './native/nativePayload';
 
 export {
   MESH_ENVELOPE_VERSION,

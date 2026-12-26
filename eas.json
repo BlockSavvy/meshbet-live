@@ -22,12 +22,14 @@
     },
     "testflight": {
       "distribution": "store",
+      "environment": "production",
       "ios": {
         "autoIncrement": true
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "environment": "production"
     }
   },
   "submit": {

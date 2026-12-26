@@ -1,5 +1,12 @@
 import { createListenerBag, type MeshTransport } from './MeshTransport';
 import { loadNativeMeshKit, type NativeMeshKitModule } from '../native/MeshKitModule';
+import {
+  sanitizeNativeIdentity,
+  sanitizeNativeMessage,
+  sanitizeNativePeer,
+  sanitizeNativePeers,
+  sanitizeNativeState,
+} from '../native/nativePayload';
 import type {
   MeshLocalIdentity,
   MeshPeer,
@@ -30,9 +37,15 @@ export class NativeMeshTransport implements MeshTransport {
     this.setState('starting');
     this.clearNativeSubscriptions();
     this.bindNativeEvents(this.native);
-    await this.native.start(options.nickname, options.meshId ?? null);
-    this.identity = await this.native.getLocalIdentity();
-    this.setState('connected');
+    try {
+      await this.native.start(options.nickname, options.meshId ?? null);
+      this.identity = sanitizeNativeIdentity(await this.native.getLocalIdentity(), this.nickname);
+      this.setState('scanning');
+    } catch (error) {
+      this.clearNativeSubscriptions();
+      this.setState('error');
+      throw error;
+    }
   }
 
   async stop(): Promise<void> {
@@ -55,14 +68,14 @@ export class NativeMeshTransport implements MeshTransport {
 
   async getPeers(): Promise<MeshPeer[]> {
     if (!this.native) return [];
-    return this.native.getPeers();
+    return sanitizeNativePeers(await this.native.getPeers());
   }
 
   async getLocalIdentity(): Promise<MeshLocalIdentity> {
     if (!this.native) {
       return { ...this.identity, nickname: this.nickname };
     }
-    this.identity = await this.native.getLocalIdentity();
+    this.identity = sanitizeNativeIdentity(await this.native.getLocalIdentity(), this.nickname);
     return this.identity;
   }
 
@@ -95,31 +108,35 @@ export class NativeMeshTransport implements MeshTransport {
     }
 
     this.subscriptions.push(
-      emitter.addListener('onPeerConnected', (peer: MeshPeer) => {
-        this.peerConnected.emit(peer);
+      emitter.addListener('onPeerConnected', (peer: unknown) => {
+        const sanitized = sanitizeNativePeer(peer);
+        if (sanitized) {
+          this.peerConnected.emit(sanitized);
+        }
       })
     );
     this.subscriptions.push(
-      emitter.addListener('onPeerDisconnected', (peer: MeshPeer) => {
-        this.peerDisconnected.emit(peer);
+      emitter.addListener('onPeerDisconnected', (peer: unknown) => {
+        const sanitized = sanitizeNativePeer(peer);
+        if (sanitized) {
+          this.peerDisconnected.emit(sanitized);
+        }
       })
     );
     this.subscriptions.push(
-      emitter.addListener('onMessageReceived', (message: MeshReceivedMessage) => {
-        this.messageReceived.emit({
-          ...message,
-          receivedAt: message.receivedAt ?? Date.now(),
-          hops: message.hops ?? Math.max(0, 7 - (message.ttl ?? 7)),
-          ttl: message.ttl ?? 7,
-          protocolVersion: message.protocolVersion ?? 2,
-          isEncrypted: !!message.isEncrypted,
-          isPrivate: !!message.isPrivate,
-        });
+      emitter.addListener('onMessageReceived', (message: unknown) => {
+        const sanitized = sanitizeNativeMessage(message);
+        if (sanitized) {
+          this.messageReceived.emit(sanitized);
+        }
       })
     );
     this.subscriptions.push(
-      emitter.addListener('onStateChanged', (event: { state: MeshState }) => {
-        this.setState(event.state);
+      emitter.addListener('onStateChanged', (event: unknown) => {
+        const state = sanitizeNativeState(event);
+        if (state) {
+          this.setState(state);
+        }
       })
     );
   }

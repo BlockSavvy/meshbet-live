@@ -17,10 +17,14 @@ function withMeshKit(config, props = {}) {
     'This app uses Bluetooth to advertise and connect as a mesh peer.';
 
   config = withInfoPlist(config, (mod) => {
+    const existingAlways = mod.modResults.NSBluetoothAlwaysUsageDescription;
+    const existingPeripheral = mod.modResults.NSBluetoothPeripheralUsageDescription;
     mod.modResults.NSBluetoothAlwaysUsageDescription =
-      mod.modResults.NSBluetoothAlwaysUsageDescription || bluetoothAlways;
+      typeof existingAlways === 'string' && existingAlways.trim() ? existingAlways : bluetoothAlways;
     mod.modResults.NSBluetoothPeripheralUsageDescription =
-      mod.modResults.NSBluetoothPeripheralUsageDescription || bluetoothPeripheral;
+      typeof existingPeripheral === 'string' && existingPeripheral.trim()
+        ? existingPeripheral
+        : bluetoothPeripheral;
     return mod;
   });
 

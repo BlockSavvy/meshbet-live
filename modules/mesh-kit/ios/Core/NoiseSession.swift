@@ -39,20 +39,22 @@ final class NoiseSession {
       mixHash(e.publicKey.rawRepresentation)
       return e.publicKey.rawRepresentation + payload
     case (.responder, true, false):
+      guard let remoteEphemeral else { throw NoiseError.invalidState }
       let e = Curve25519.KeyAgreement.PrivateKey()
       ephemeral = e
       var out = Data()
       out.append(e.publicKey.rawRepresentation)
       mixHash(e.publicKey.rawRepresentation)
-      try mixKey(dh(e, remoteEphemeral!))
+      try mixKey(dh(e, remoteEphemeral))
       out.append(try encryptAndHash(staticKey.publicKey.rawRepresentation))
-      try mixKey(dh(staticKey, remoteEphemeral!))
+      try mixKey(dh(staticKey, remoteEphemeral))
       out.append(try encryptAndHash(payload))
       return out
     case (.initiator, false, false):
+      guard let remoteEphemeral else { throw NoiseError.invalidState }
       var out = Data()
       out.append(try encryptAndHash(staticKey.publicKey.rawRepresentation))
-      try mixKey(dh(staticKey, remoteEphemeral!))
+      try mixKey(dh(staticKey, remoteEphemeral))
       out.append(try encryptAndHash(payload))
       split()
       return out
@@ -74,17 +76,19 @@ final class NoiseSession {
       let remoteE = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: message.prefix(32))
       remoteEphemeral = remoteE
       mixHash(remoteE.rawRepresentation)
-      try mixKey(dh(ephemeral!, remoteE))
+      guard let ephemeral else { throw NoiseError.invalidState }
+      try mixKey(dh(ephemeral, remoteE))
       let encryptedStatic = message.subdata(in: 32..<(32 + 48))
       let remoteS = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: try decryptAndHash(encryptedStatic))
       remoteStatic = remoteS
-      try mixKey(dh(ephemeral!, remoteS))
+      try mixKey(dh(ephemeral, remoteS))
       return try decryptAndHash(Data(message.dropFirst(80)))
     case (.responder, false, true):
       guard message.count >= 48 else { throw NoiseError.truncated }
       let remoteS = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: try decryptAndHash(message.prefix(48)))
       remoteStatic = remoteS
-      try mixKey(dh(ephemeral!, remoteS))
+      guard let ephemeral else { throw NoiseError.invalidState }
+      try mixKey(dh(ephemeral, remoteS))
       let payload = try decryptAndHash(Data(message.dropFirst(48)))
       split()
       return payload
@@ -95,7 +99,7 @@ final class NoiseSession {
 
   func encrypt(_ plaintext: Data) throws -> Data {
     guard established, let sendKey else { throw NoiseError.invalidState }
-    let sealed = try ChaChaPoly.seal(plaintext, using: sendKey, nonce: noiseNonce(sendNonce), authenticating: Data())
+    let sealed = try ChaChaPoly.seal(plaintext, using: sendKey, nonce: try noiseNonce(sendNonce), authenticating: Data())
     sendNonce += 1
     return sealed.ciphertext + sealed.tag
   }
@@ -104,7 +108,7 @@ final class NoiseSession {
     guard established, let recvKey else { throw NoiseError.invalidState }
     guard ciphertext.count >= 16 else { throw NoiseError.truncated }
     let box = try ChaChaPoly.SealedBox(
-      nonce: noiseNonce(recvNonce),
+      nonce: try noiseNonce(recvNonce),
       ciphertext: ciphertext.dropLast(16),
       tag: ciphertext.suffix(16)
     )
@@ -143,7 +147,7 @@ final class NoiseSession {
       mixHash(plaintext)
       return plaintext
     }
-    let sealed = try ChaChaPoly.seal(plaintext, using: k, nonce: noiseNonce(n), authenticating: h)
+    let sealed = try ChaChaPoly.seal(plaintext, using: k, nonce: try noiseNonce(n), authenticating: h)
     n += 1
     let ciphertext = sealed.ciphertext + sealed.tag
     mixHash(ciphertext)
@@ -157,7 +161,7 @@ final class NoiseSession {
     }
     guard ciphertext.count >= 16 else { throw NoiseError.truncated }
     let box = try ChaChaPoly.SealedBox(
-      nonce: noiseNonce(n),
+      nonce: try noiseNonce(n),
       ciphertext: ciphertext.dropLast(16),
       tag: ciphertext.suffix(16)
     )
@@ -172,11 +176,11 @@ final class NoiseSession {
     return secret.withUnsafeBytes { Data($0) }
   }
 
-  private func noiseNonce(_ counter: UInt64) -> ChaChaPoly.Nonce {
+  private func noiseNonce(_ counter: UInt64) throws -> ChaChaPoly.Nonce {
     var data = Data(repeating: 0, count: 4)
     var le = counter.littleEndian
     withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
-    return try! ChaChaPoly.Nonce(data: data)
+    return try ChaChaPoly.Nonce(data: data)
   }
 
   private func hkdf(ck: Data, ikm: Data, count: Int) -> [Data] {
