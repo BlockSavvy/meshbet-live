@@ -11,6 +11,7 @@ export interface NativeMeshKitModule {
     noisePublicKey?: string;
     signingPublicKey?: string;
   }>;
+  getBluetoothStatus?(): Promise<string>;
   addListener?(eventName: string, listener: (event: any) => void): { remove: () => void };
 }
 

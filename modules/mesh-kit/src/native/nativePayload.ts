@@ -1,4 +1,10 @@
-import type { MeshLocalIdentity, MeshPeer, MeshReceivedMessage, MeshState } from '../types';
+import type {
+  MeshBluetoothStatus,
+  MeshLocalIdentity,
+  MeshPeer,
+  MeshReceivedMessage,
+  MeshState,
+} from '../types';
 
 const MESH_STATES: ReadonlySet<string> = new Set([
   'idle',
@@ -7,6 +13,15 @@ const MESH_STATES: ReadonlySet<string> = new Set([
   'connected',
   'stopped',
   'error',
+]);
+
+const BLUETOOTH_STATUSES: ReadonlySet<string> = new Set([
+  'unknown',
+  'resetting',
+  'unsupported',
+  'unauthorized',
+  'poweredOff',
+  'poweredOn',
 ]);
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -90,6 +105,31 @@ export function sanitizeNativeMessage(input: unknown): MeshReceivedMessage | nul
   };
 }
 
+export function sanitizeNativeBluetoothStatus(input: unknown): MeshBluetoothStatus | null {
+  const record = asRecord(input);
+  const status =
+    typeof input === 'string'
+      ? input
+      : typeof record?.bluetooth === 'string'
+        ? record.bluetooth
+        : typeof record?.status === 'string'
+          ? record.status
+          : null;
+  if (!status) {
+    return null;
+  }
+  if (BLUETOOTH_STATUSES.has(status)) {
+    return status as MeshBluetoothStatus;
+  }
+  if (status === 'on' || status === 'enabled') {
+    return 'poweredOn';
+  }
+  if (status === 'off' || status === 'disabled') {
+    return 'poweredOff';
+  }
+  return null;
+}
+
 export function sanitizeNativeState(input: unknown): MeshState | null {
   const record = asRecord(input);
   const state = typeof input === 'string' ? input : record?.state;
@@ -103,4 +143,48 @@ export function sanitizeNativeState(input: unknown): MeshState | null {
     return 'error';
   }
   return null;
+}
+
+export function sanitizeNativeStateEvent(input: unknown): {
+  state: MeshState;
+  bluetooth: MeshBluetoothStatus | null;
+} | null {
+  const state = sanitizeNativeState(input);
+  if (!state) {
+    return null;
+  }
+  return {
+    state,
+    bluetooth: sanitizeNativeBluetoothStatus(input),
+  };
+}
+
+export function bluetoothStatusFromMeshState(state: MeshState): MeshBluetoothStatus {
+  if (state === 'scanning' || state === 'connected') {
+    return 'poweredOn';
+  }
+  if (state === 'starting') {
+    return 'unknown';
+  }
+  return 'unknown';
+}
+
+export function isBluetoothBlocked(status: MeshBluetoothStatus): boolean {
+  return status === 'poweredOff' || status === 'unauthorized' || status === 'unsupported';
+}
+
+export function stateAfterNativeStart(
+  current: MeshState,
+  bluetooth: MeshBluetoothStatus
+): MeshState {
+  if (current === 'error' || current === 'connected' || current === 'scanning' || current === 'stopped') {
+    return current;
+  }
+  if (isBluetoothBlocked(bluetooth)) {
+    return 'error';
+  }
+  if (bluetooth === 'poweredOn') {
+    return 'scanning';
+  }
+  return 'starting';
 }

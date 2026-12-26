@@ -43,6 +43,10 @@ class MeshKitModule : Module(), MeshDelegate {
       meshService?.localIdentity() ?: emptyMap<String, Any?>()
     }
 
+    AsyncFunction("getBluetoothStatus") {
+      meshService?.bluetoothStatus() ?: "unknown"
+    }
+
     AsyncFunction("wipeIdentity") {
       val context = appContext.reactContext ?: return@AsyncFunction false
       IdentityStore(context).wipe()
@@ -51,7 +55,13 @@ class MeshKitModule : Module(), MeshDelegate {
   }
 
   override fun onState(state: String) {
-    sendEvent("onStateChanged", mapOf("state" to state))
+    sendEvent(
+      "onStateChanged",
+      mapOf(
+        "state" to state,
+        "bluetooth" to (meshService?.bluetoothStatus() ?: "unknown"),
+      )
+    )
   }
 
   override fun onPeerConnected(peer: Map<String, Any?>) {

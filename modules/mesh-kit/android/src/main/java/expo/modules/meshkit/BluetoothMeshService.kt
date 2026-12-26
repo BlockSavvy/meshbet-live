@@ -52,16 +52,36 @@ class BluetoothMeshService(private val context: Context) {
   private val peers = ConcurrentHashMap<String, MutableMap<String, Any?>>()
   private val sessions = ConcurrentHashMap<String, NoiseSession>()
   private var characteristic: BluetoothGattCharacteristic? = null
+  private var bluetoothStatus: String = "unknown"
 
   fun start(nickname: String, meshId: String?) {
     this.nickname = nickname
     this.serviceUuid = meshId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: DEFAULT_SERVICE
     identity = identityStore.loadOrCreate()
+    bluetoothStatus = currentBluetoothStatus()
     delegate?.onState("starting")
+    if (adapter == null) {
+      bluetoothStatus = "unsupported"
+      delegate?.onState("error")
+      return
+    }
+    if (!adapter.isEnabled) {
+      bluetoothStatus = "poweredOff"
+      delegate?.onState("error")
+      return
+    }
     startGattServer()
     startAdvertising()
     startScanning()
+    bluetoothStatus = "poweredOn"
     delegate?.onState("scanning")
+  }
+
+  fun bluetoothStatus(): String = bluetoothStatus
+
+  private fun currentBluetoothStatus(): String {
+    val current = adapter ?: return "unsupported"
+    return if (current.isEnabled) "poweredOn" else "poweredOff"
   }
 
   fun stop() {
@@ -73,6 +93,7 @@ class BluetoothMeshService(private val context: Context) {
     gattServer = null
     peers.clear()
     sessions.clear()
+    bluetoothStatus = currentBluetoothStatus()
     delegate?.onState("stopped")
   }
 

@@ -10,6 +10,7 @@ import type { MeshSigner, MeshVerifier } from './envelope/signers';
 import { TopicRegistry, type TopicHandler } from './envelope/TopicRegistry';
 import type { MeshTransport } from './transport/MeshTransport';
 import type {
+  MeshBluetoothStatus,
   MeshLocalIdentity,
   MeshPeer,
   MeshReceivedMessage,
@@ -95,6 +96,10 @@ export class MeshSession {
     return this.options.transport.getState();
   }
 
+  getBluetoothStatus(): MeshBluetoothStatus {
+    return this.options.transport.getBluetoothStatus();
+  }
+
   onPeerConnected(listener: (peer: MeshPeer) => void): MeshUnsubscribe {
     return this.options.transport.onPeerConnected(listener);
   }
@@ -105,6 +110,10 @@ export class MeshSession {
 
   onStateChanged(listener: (state: MeshState) => void): MeshUnsubscribe {
     return this.options.transport.onStateChanged(listener);
+  }
+
+  onBluetoothStatusChanged(listener: (status: MeshBluetoothStatus) => void): MeshUnsubscribe {
+    return this.options.transport.onBluetoothStatusChanged(listener);
   }
 
   onRawMessage(listener: (message: MeshReceivedMessage) => void): MeshUnsubscribe {

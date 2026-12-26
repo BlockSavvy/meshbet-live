@@ -1,5 +1,13 @@
 export type MeshState = 'idle' | 'starting' | 'scanning' | 'connected' | 'stopped' | 'error';
 
+export type MeshBluetoothStatus =
+  | 'unknown'
+  | 'resetting'
+  | 'unsupported'
+  | 'unauthorized'
+  | 'poweredOff'
+  | 'poweredOn';
+
 export interface MeshPeer {
   peerID: string;
   nickname: string;
@@ -36,6 +44,7 @@ export interface MeshTransportEvents {
   peerDisconnected: MeshPeer;
   messageReceived: MeshReceivedMessage;
   stateChanged: MeshState;
+  bluetoothStatusChanged: MeshBluetoothStatus;
 }
 
 export interface MeshLocalIdentity {

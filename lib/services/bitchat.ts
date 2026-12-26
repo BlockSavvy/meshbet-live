@@ -3,6 +3,7 @@ import {
   MeshSession,
   createDefaultTransport,
   parseEnvelope,
+  type MeshBluetoothStatus,
   type MeshPeer,
   type MeshReceivedMessage,
   type MeshState,
@@ -43,6 +44,8 @@ export interface BitchatChannel {
 type MessageListener = (message: BitchatMessage) => void;
 type PeerListener = (peer: BitchatPeer) => void;
 type StatusListener = (status: 'connected' | 'disconnected' | 'scanning') => void;
+type MeshStateListener = (state: MeshState) => void;
+type BluetoothStatusListener = (status: MeshBluetoothStatus) => void;
 type ProtocolHandler = (data: string, message: BitchatMessage) => void;
 
 const MESH_APP_ID = 'meshbet-live';
@@ -55,9 +58,13 @@ class BitchatService {
   private peerConnectedListeners: Set<PeerListener> = new Set();
   private peerDisconnectedListeners: Set<PeerListener> = new Set();
   private statusListeners: Set<StatusListener> = new Set();
+  private meshStateListeners: Set<MeshStateListener> = new Set();
+  private bluetoothStatusListeners: Set<BluetoothStatusListener> = new Set();
   private protocolHandlers: Map<string, Set<ProtocolHandler>> = new Map();
   private session: MeshSession | null = null;
   private unsubscribers: Array<() => void> = [];
+  private meshState: MeshState = 'idle';
+  private bluetoothStatus: MeshBluetoothStatus = 'unknown';
   public localPeerId: string = `peer_${Math.random().toString(36).substr(2, 8)}`;
 
   registerProtocolHandler(family: 'bet' | 'stream' | string, handler: ProtocolHandler): () => void {
@@ -192,9 +199,12 @@ class BitchatService {
       );
       this.unsubscribers.push(
         this.session.onStateChanged((state: MeshState) => {
-          if (state === 'scanning' || state === 'starting') this.notifyStatus('scanning');
-          else if (state === 'connected') this.notifyStatus('connected');
-          else if (state === 'stopped' || state === 'idle') this.notifyStatus('disconnected');
+          this.applyMeshState(state);
+        })
+      );
+      this.unsubscribers.push(
+        this.session.onBluetoothStatusChanged((status: MeshBluetoothStatus) => {
+          this.applyBluetoothStatus(status);
         })
       );
 
@@ -202,7 +212,8 @@ class BitchatService {
       const identity = await this.session.getLocalIdentity();
       this.localPeerId = identity.peerID;
       this.isRunning = true;
-      this.notifyStatus(Platform.OS === 'web' ? 'scanning' : 'connected');
+      this.applyBluetoothStatus(this.session.getBluetoothStatus());
+      this.applyMeshState(this.session.getState());
       return true;
     } catch (error) {
       console.error('[Mesh] Failed to start mesh-kit:', error);
@@ -223,7 +234,11 @@ class BitchatService {
     }
     this.isRunning = false;
     this.peers.clear();
+    this.meshState = 'stopped';
+    this.bluetoothStatus = 'unknown';
     this.notifyStatus('disconnected');
+    this.notifyMeshState('stopped');
+    this.notifyBluetoothStatus('unknown');
   }
 
   async sendMessage(content: string, channel: string = '#general'): Promise<boolean> {
@@ -293,9 +308,20 @@ class BitchatService {
 
   async startDiscovery(): Promise<void> {
     this.notifyStatus('scanning');
-    await this.ensureStarted();
+    const started = await this.ensureStarted();
+    if (!started) {
+      this.notifyStatus('disconnected');
+      return;
+    }
     await this.hydratePeers();
-    this.notifyStatus('connected');
+    const bluetooth = this.getBluetoothStatus();
+    if (bluetooth === 'poweredOff' || bluetooth === 'unauthorized' || bluetooth === 'unsupported') {
+      this.notifyStatus('disconnected');
+      return;
+    }
+    // Discovery stays active until the UI scan window ends. start()/startServices()
+    // resolving only means the radio is coming up, not that peer search is done.
+    this.notifyStatus('scanning');
   }
 
   async hydratePeers(): Promise<void> {
@@ -329,8 +355,52 @@ class BitchatService {
     return () => this.statusListeners.delete(listener);
   }
 
+  onMeshStateChange(listener: MeshStateListener): () => void {
+    this.meshStateListeners.add(listener);
+    return () => this.meshStateListeners.delete(listener);
+  }
+
+  onBluetoothStatusChange(listener: BluetoothStatusListener): () => void {
+    this.bluetoothStatusListeners.add(listener);
+    return () => this.bluetoothStatusListeners.delete(listener);
+  }
+
+  getMeshState(): MeshState {
+    return this.session?.getState() ?? this.meshState;
+  }
+
+  getBluetoothStatus(): MeshBluetoothStatus {
+    return this.session?.getBluetoothStatus() ?? this.bluetoothStatus;
+  }
+
+  private applyMeshState(state: MeshState) {
+    this.meshState = state;
+    this.notifyMeshState(state);
+    if (state === 'scanning' || state === 'starting') this.notifyStatus('scanning');
+    else if (state === 'connected') this.notifyStatus('connected');
+    else if (state === 'error' || state === 'stopped' || state === 'idle') this.notifyStatus('disconnected');
+  }
+
+  private applyBluetoothStatus(status: MeshBluetoothStatus) {
+    this.bluetoothStatus = status;
+    this.notifyBluetoothStatus(status);
+    if (status === 'poweredOff' || status === 'unauthorized' || status === 'unsupported') {
+      this.notifyStatus('disconnected');
+    } else if (status === 'unknown' || status === 'resetting') {
+      if (this.isRunning) this.notifyStatus('scanning');
+    }
+  }
+
   private notifyStatus(status: 'connected' | 'disconnected' | 'scanning') {
     this.statusListeners.forEach((listener) => listener(status));
+  }
+
+  private notifyMeshState(state: MeshState) {
+    this.meshStateListeners.forEach((listener) => listener(state));
+  }
+
+  private notifyBluetoothStatus(status: MeshBluetoothStatus) {
+    this.bluetoothStatusListeners.forEach((listener) => listener(status));
   }
 
   private clearSubscriptions(): void {
