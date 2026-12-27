@@ -8,7 +8,6 @@ import Constants from "expo-constants";
 import { Header } from "@/components/layout/Header";
 import { LocalAvatar } from "@/components/LocalAvatar";
 import { ProBadge } from "@/components/ProBadge";
-import { UpgradeModal } from "@/components/UpgradeModal";
 import { Colors } from "@/constants/Colors";
 import { bettingService } from "@/lib/services/betting";
 import { walletService } from "@/lib/services/wallet";
@@ -23,7 +22,6 @@ export default function ProfileScreen() {
   const [stats, setStats] = useState({ totalBets: 0, wins: 0, losses: 0, winRate: 0, totalWon: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [isPro, setIsPro] = useState(false);
-  const [showUpgrade, setShowUpgrade] = useState(false);
 
   const loadUserData = useCallback(async () => {
     try {
@@ -214,35 +212,21 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        {!isPro && (
-          <Pressable
-            onPress={() => setShowUpgrade(true)}
-            className="mb-4 flex-row items-center justify-between p-4 rounded-xl"
-            style={{
-              backgroundColor: `${Colors.yellow}15`,
-              borderWidth: 1,
-              borderColor: `${Colors.yellow}40`,
-            }}
-          >
-            <View className="flex-row items-center gap-3">
-              <View
-                className="w-10 h-10 rounded-full items-center justify-center"
-                style={{ backgroundColor: `${Colors.yellow}20` }}
-              >
-                <Ionicons name="diamond" size={20} color={Colors.yellow} />
-              </View>
-              <View>
-                <Text className="text-base font-semibold" style={{ color: Colors.yellow }}>
-                  Pro coming later
-                </Text>
-                <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
-                  Subscriptions are not available in this beta
-                </Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={Colors.yellow} />
-          </Pressable>
-        )}
+        <View
+          className="mb-4 p-4 rounded-xl"
+          style={{
+            backgroundColor: `${Colors.primary}10`,
+            borderWidth: 1,
+            borderColor: `${Colors.primary}30`,
+          }}
+        >
+          <Text className="text-sm font-semibold" style={{ color: Colors.primary }}>
+            Viewing-party play chips
+          </Text>
+          <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
+            MeshBet Live v1.0 is free. Play chips have no cash value and cannot be cashed out.
+          </Text>
+        </View>
 
         <View className="mb-6">
           {[
@@ -286,11 +270,6 @@ export default function ProfileScreen() {
 
         <View className="h-24" />
       </ScrollView>
-
-      <UpgradeModal 
-        visible={showUpgrade} 
-        onClose={() => setShowUpgrade(false)} 
-      />
     </SafeAreaView>
   );
 }

@@ -1,5 +1,6 @@
 export const Colors = {
   background: "#0a0a0a",
+  splash: "#05070A",
   foreground: "#fafafa",
   card: "#171717",
   primary: "#00ffff",

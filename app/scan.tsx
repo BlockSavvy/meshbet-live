@@ -46,6 +46,11 @@ export default function MeshScanScreen() {
           <Text className="text-sm mt-1 text-center" style={{ color: Colors.mutedForeground }}>
             {subtitle}
           </Text>
+          {scanning ? (
+            <Text className="text-xs mt-2 text-center" style={{ color: Colors.primary }}>
+              Keep MeshBet open on both phones within 30 ft
+            </Text>
+          ) : null}
         </View>
 
         <View className="flex-1">

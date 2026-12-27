@@ -1,8 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { formatAmericanOdds } from '../odds';
+import { formatEventStart } from '../eventTime';
+import { normalizeSportLabel } from '../sportLabels';
 
 const ODDS_API_BASE = 'https://api.the-odds-api.com/v4';
 const CACHE_KEY = 'meshbet_sports_cache';
 const CACHE_DURATION = 5 * 60 * 1000;
+const ODDS_QUERY = 'regions=us&markets=h2h&oddsFormat=american';
 
 export interface SportEvent {
   id: string;
@@ -91,7 +95,7 @@ class SportsDataService {
         const sportPromises = this.SUPPORTED_SPORTS.map(async (sportKey) => {
           try {
             const response = await fetch(
-              `${ODDS_API_BASE}/sports/${sportKey}/odds/?apiKey=${this.apiKey}&regions=us&markets=h2h`
+              `${ODDS_API_BASE}/sports/${sportKey}/odds/?apiKey=${this.apiKey}&${ODDS_QUERY}`
             );
             if (response.ok) {
               return await response.json();
@@ -108,7 +112,7 @@ class SportsDataService {
         allEvents = flatResults.map((event: any) => ({
           id: event.id,
           sport: event.sport_key,
-          sportTitle: event.sport_title,
+          sportTitle: normalizeSportLabel(event.sport_key, event.sport_title),
           homeTeam: event.home_team,
           awayTeam: event.away_team,
           commenceTime: event.commence_time,
@@ -120,7 +124,7 @@ class SportsDataService {
         );
       } else {
         const response = await fetch(
-          `${ODDS_API_BASE}/sports/${sport}/odds/?apiKey=${this.apiKey}&regions=us&markets=h2h`
+          `${ODDS_API_BASE}/sports/${sport}/odds/?apiKey=${this.apiKey}&${ODDS_QUERY}`
         );
 
         if (!response.ok) {
@@ -131,7 +135,7 @@ class SportsDataService {
         allEvents = data.map((event: any) => ({
           id: event.id,
           sport: event.sport_key,
-          sportTitle: event.sport_title,
+          sportTitle: normalizeSportLabel(event.sport_key, event.sport_title),
           homeTeam: event.home_team,
           awayTeam: event.away_team,
           commenceTime: event.commence_time,
@@ -168,7 +172,7 @@ class SportsDataService {
 
     try {
       const response = await fetch(
-        `${ODDS_API_BASE}/sports/${sport}/events/${eventId}/odds?apiKey=${this.apiKey}&regions=us&markets=h2h,spreads,totals`
+        `${ODDS_API_BASE}/sports/${sport}/events/${eventId}/odds?apiKey=${this.apiKey}&regions=us&markets=h2h,spreads,totals&oddsFormat=american`
       );
 
       if (!response.ok) {
@@ -179,7 +183,7 @@ class SportsDataService {
       return {
         id: data.id,
         sport: data.sport_key,
-        sportTitle: data.sport_title,
+        sportTitle: normalizeSportLabel(data.sport_key, data.sport_title),
         homeTeam: data.home_team,
         awayTeam: data.away_team,
         commenceTime: data.commence_time,
@@ -199,6 +203,7 @@ class SportsDataService {
         { key: 'mma_mixed_martial_arts', title: 'MMA', active: true },
         { key: 'soccer_usa_mls', title: 'MLS', active: true },
         { key: 'baseball_mlb', title: 'MLB', active: true },
+        { key: 'icehockey_nhl', title: 'NHL', active: true },
       ];
     }
 
@@ -214,7 +219,7 @@ class SportsDataService {
       const data = await response.json();
       return data.filter((sport: any) => sport.active).map((sport: any) => ({
         key: sport.key,
-        title: sport.title,
+        title: normalizeSportLabel(sport.key, sport.title),
         active: sport.active,
       }));
     } catch (error) {
@@ -232,7 +237,7 @@ class SportsDataService {
         sportTitle: 'MMA',
         homeTeam: 'Jon Jones',
         awayTeam: 'Stipe Miocic',
-        commenceTime: new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString(),
+        commenceTime: new Date(now.getTime() + 18 * 60 * 1000).toISOString(),
         isSample: true,
         bookmakers: [
           {
@@ -280,7 +285,7 @@ class SportsDataService {
         sportTitle: 'NBA',
         homeTeam: 'Los Angeles Lakers',
         awayTeam: 'Boston Celtics',
-        commenceTime: new Date(now.getTime() + 3 * 60 * 60 * 1000).toISOString(),
+        commenceTime: new Date(now.getTime() + 90 * 60 * 1000).toISOString(),
         isSample: true,
         bookmakers: [
           {
@@ -292,6 +297,54 @@ class SportsDataService {
                 outcomes: [
                   { name: 'Los Angeles Lakers', price: +110 },
                   { name: 'Boston Celtics', price: -130 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'mock_mlb_001',
+        sport: 'baseball_mlb',
+        sportTitle: 'MLB',
+        homeTeam: 'Los Angeles Dodgers',
+        awayTeam: 'New York Yankees',
+        commenceTime: new Date(now.getTime() - 25 * 60 * 1000).toISOString(),
+        isSample: true,
+        bookmakers: [
+          {
+            key: 'betmgm',
+            title: 'BetMGM',
+            markets: [
+              {
+                key: 'h2h',
+                outcomes: [
+                  { name: 'Los Angeles Dodgers', price: -150 },
+                  { name: 'New York Yankees', price: +130 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'mock_nhl_001',
+        sport: 'icehockey_nhl',
+        sportTitle: 'NHL',
+        homeTeam: 'Chicago Blackhawks',
+        awayTeam: 'Philadelphia Flyers',
+        commenceTime: new Date(now.getTime() + 5 * 60 * 60 * 1000).toISOString(),
+        isSample: true,
+        bookmakers: [
+          {
+            key: 'draftkings',
+            title: 'DraftKings',
+            markets: [
+              {
+                key: 'h2h',
+                outcomes: [
+                  { name: 'Chicago Blackhawks', price: +115 },
+                  { name: 'Philadelphia Flyers', price: -135 },
                 ],
               },
             ],
@@ -331,29 +384,11 @@ class SportsDataService {
   }
 
   formatOdds(price: number): string {
-    if (price >= 0) {
-      return `+${price}`;
-    }
-    return `${price}`;
+    return formatAmericanOdds(price);
   }
 
   formatTime(isoString: string): string {
-    const date = new Date(isoString);
-    const now = new Date();
-    const diffMs = date.getTime() - now.getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffHours < 0) {
-      return 'LIVE';
-    } else if (diffHours < 1) {
-      const diffMins = Math.floor(diffMs / (1000 * 60));
-      return `${diffMins}m`;
-    } else if (diffHours < 24) {
-      return `${diffHours}h`;
-    } else {
-      return `${diffDays}d`;
-    }
+    return formatEventStart(isoString).label;
   }
 }
 

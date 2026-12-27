@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import {
   View,
   Text,
-  Image,
   TextInput,
   ScrollView,
   Pressable,
@@ -19,6 +18,10 @@ import { bettingService, Bet } from "@/lib/services/betting";
 import { sportsDataService, SportEvent } from "@/lib/services/sportsData";
 import { walletService } from "@/lib/services/wallet";
 import { moderationService, SAFETY_CONTACT_EMAIL } from "@/lib/services/moderation";
+import { MatchupHeader } from "@/components/MatchupHeader";
+import { formatAmericanOdds } from "@/lib/odds";
+import { formatEventStart } from "@/lib/eventTime";
+import { normalizeSportLabel } from "@/lib/sportLabels";
 
 interface ChatMessage {
   id: string;
@@ -191,27 +194,13 @@ export default function EventRoomScreen() {
     ]);
   };
 
-  const getEventTitle = () => {
-    if (event) {
-      return `${event.homeTeam} vs ${event.awayTeam}`;
-    }
-    return "Event Room";
-  };
-
-  const getEventSubtitle = () => {
-    if (event) {
-      return event.isSample ? `${event.sportTitle} • Sample event` : event.sportTitle;
-    }
-    return "Live Event";
-  };
-
   const getTotalPool = () => {
     const total = bets.reduce((sum, bet) => sum + bet.amount, 0);
     return `${total.toLocaleString()} chips`;
   };
 
   const getOddsDisplay = (bet: Bet) => {
-    return `${bet.odds.toFixed(2)}x`;
+    return formatAmericanOdds(bet.odds);
   };
 
   const myWallet = walletService.getAddress();
@@ -230,76 +219,14 @@ export default function EventRoomScreen() {
         >
           <Ionicons name="arrow-back" size={20} color={Colors.foreground} />
         </Pressable>
-        <Text className="text-lg font-bold text-white" numberOfLines={1}>
-          {event?.sportTitle || "Event Room"}
+        <Text className="text-lg font-bold text-white">
+          {event ? normalizeSportLabel(event.sport, event.sportTitle) : "Event Room"}
         </Text>
         <View className="w-10 h-10" />
       </View>
 
       <View className="px-4 pb-3">
-        <View
-          className="w-full aspect-video rounded-2xl overflow-hidden items-center justify-center"
-          style={{ backgroundColor: Colors.card }}
-        >
-          <Image
-            source={require("../../assets/images/cyberpunk-bg.png")}
-            className="absolute inset-0 w-full h-full"
-            resizeMode="cover"
-          />
-          <View className="absolute inset-0 bg-black/50" />
-          
-          <View className="items-center px-6">
-            <Ionicons name="people-outline" size={48} color="rgba(255,255,255,0.6)" />
-            <Text className="text-white font-bold mt-2">Viewing Party Room</Text>
-            <Text className="text-xs mt-2 text-center" style={{ color: Colors.mutedForeground }}>
-              Mesh chat and play-chip predictions. Live video streaming is not available in this beta.
-            </Text>
-          </View>
-
-          <View
-            className="absolute bottom-3 right-3 flex-row items-center px-2 py-1 rounded"
-            style={{ backgroundColor: "rgba(0,0,0,0.7)" }}
-          >
-            <View className="w-2 h-2 rounded-full bg-green-500 mr-2" />
-            <Text className="text-xs text-white font-mono">{peerCount} peers connected</Text>
-          </View>
-        </View>
-      </View>
-
-      <View className="px-4 mb-2 flex-row justify-between items-center">
-        <View className="flex-1 mr-4">
-          <Text className="text-xl font-bold text-white" numberOfLines={1}>
-            {getEventTitle()}
-          </Text>
-          <View className="flex-row items-center gap-2 mt-1">
-            <Text className="text-xs font-mono" style={{ color: Colors.primary }}>
-              {getEventSubtitle()}
-            </Text>
-            {event && (
-              <>
-                <Text style={{ color: Colors.mutedForeground }}>•</Text>
-                <Text className="text-xs" style={{ color: Colors.green }}>
-                  {sportsDataService.formatTime(event.commenceTime)}
-                </Text>
-              </>
-            )}
-            <Text style={{ color: Colors.mutedForeground }}>•</Text>
-            <View className="flex-row items-center">
-              <Ionicons name="flash" size={10} color={Colors.secondary} />
-              <Text className="text-xs ml-1" style={{ color: Colors.secondary }}>
-                P2P MESH
-              </Text>
-            </View>
-          </View>
-        </View>
-        <View className="items-end">
-          <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
-            Play-chip pool
-          </Text>
-          <Text className="font-mono font-bold text-lg" style={{ color: Colors.green }}>
-            {getTotalPool()}
-          </Text>
-        </View>
+        <MatchupHeader event={event} peerCount={peerCount} poolLabel={getTotalPool()} />
       </View>
 
       <KeyboardAvoidingView
@@ -577,11 +504,11 @@ export default function EventRoomScreen() {
                   <View className="gap-2">
                     <View className="flex-row justify-between">
                       <Text style={{ color: Colors.mutedForeground }}>Sport</Text>
-                      <Text className="text-white">{event.sportTitle}</Text>
+                      <Text className="text-white">{normalizeSportLabel(event.sport, event.sportTitle)}</Text>
                     </View>
                     <View className="flex-row justify-between">
                       <Text style={{ color: Colors.mutedForeground }}>Start Time</Text>
-                      <Text className="text-white">{sportsDataService.formatTime(event.commenceTime)}</Text>
+                      <Text className="text-white">{formatEventStart(event.commenceTime).label}</Text>
                     </View>
                     <View className="flex-row justify-between">
                       <Text style={{ color: Colors.mutedForeground }}>Source</Text>

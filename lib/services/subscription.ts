@@ -95,7 +95,7 @@ class SubscriptionService {
 
   private async initializeRevenueCat(): Promise<void> {
     this.purchasesSDK = null;
-    console.log('[Subscription] Purchases SDK is not installed in this beta');
+    console.log('[Subscription] Purchases SDK is not installed in this build');
   }
 
   private async syncSubscriptionStatus(): Promise<void> {
@@ -168,7 +168,7 @@ class SubscriptionService {
     }
 
     if (!this.purchasesSDK) {
-      return { success: false, error: 'Pro subscriptions are not available in this beta.' };
+      return { success: false, error: 'MeshBet Live v1.0 is free. Play chips have no cash value.' };
     }
 
     try {

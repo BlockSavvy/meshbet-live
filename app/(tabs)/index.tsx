@@ -9,6 +9,7 @@ import { WebHero, WebFeatures, WebPricing } from "@/components/web";
 import { bettingService, Bet } from "@/lib/services/betting";
 import { bitchatService, BitchatPeer } from "@/lib/services/bitchat";
 import { sportsDataService, SportEvent } from "@/lib/services/sportsData";
+import { EventMatchCard } from "@/components/EventMatchCard";
 
 export default function HomeScreen() {
   const [openBets, setOpenBets] = useState<Bet[]>([]);
@@ -25,7 +26,7 @@ export default function HomeScreen() {
     setMeshPeers(peers);
 
     const events = await sportsDataService.getUpcomingEvents('upcoming');
-    setLiveEvents(events.slice(0, 3));
+    setLiveEvents(events.slice(0, 5));
   }, []);
 
   useEffect(() => {
@@ -250,48 +251,9 @@ export default function HomeScreen() {
           </View>
 
           {liveEvents.map((event) => (
-            <Pressable
-              key={event.id}
-              onPress={() => router.push(`/event/${event.id}`)}
-              className="rounded-xl p-4 mb-3"
-              style={{
-                backgroundColor: Colors.card,
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.05)",
-              }}
-            >
-              <View className="flex-row justify-between items-start mb-2">
-                <View className="flex-1">
-                  <Text className="text-lg font-bold text-white">{event.homeTeam}</Text>
-                  <Text className="text-sm" style={{ color: Colors.mutedForeground }}>
-                    vs {event.awayTeam}
-                  </Text>
-                </View>
-                <View
-                  className="px-2 py-1 rounded"
-                  style={{ backgroundColor: `${Colors.primary}20` }}
-                >
-                  <Text className="text-xs font-bold" style={{ color: Colors.primary }}>
-                    {sportsDataService.formatTime(event.commenceTime)}
-                  </Text>
-                </View>
-              </View>
-
-              <View className="flex-row justify-between items-center mt-2">
-                <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
-                  {event.sportTitle}
-                </Text>
-                <Pressable
-                  onPress={() => router.push('/create-bet')}
-                  className="px-3 py-1 rounded"
-                  style={{ backgroundColor: `${Colors.primary}30` }}
-                >
-                  <Text className="text-xs font-bold" style={{ color: Colors.primary }}>
-                    CREATE BET
-                  </Text>
-                </Pressable>
-              </View>
-            </Pressable>
+            <View key={event.id} className="mb-3">
+              <EventMatchCard event={event} compact />
+            </View>
           ))}
 
           {liveEvents.length === 0 && (

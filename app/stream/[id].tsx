@@ -13,7 +13,7 @@ export default function StreamPlayerScreen() {
           No video stream
         </Text>
         <Text className="text-center leading-6 mb-8" style={{ color: Colors.mutedForeground }}>
-          This beta does not send or receive live video. Use the event room for mesh chat and play-chip predictions.
+          Open the event room for offline Bluetooth mesh chat and play-chip predictions with nearby fans.
         </Text>
         <Pressable
           onPress={() => router.back()}
