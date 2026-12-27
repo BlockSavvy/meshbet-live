@@ -30,7 +30,7 @@ export function UpgradeModal({ visible, onClose, feature }: Props) {
     setError(null);
     
     setLoading(false);
-    setError('Pro subscriptions are not available in this beta.');
+    setError('MeshBet Live v1.0 is free. Play chips have no cash value.');
   };
   
   const handleRestore = async () => {
@@ -38,7 +38,7 @@ export function UpgradeModal({ visible, onClose, feature }: Props) {
     setError(null);
     
     setLoading(false);
-    setError('Pro subscriptions are not available in this beta.');
+    setError('MeshBet Live v1.0 is free. Play chips have no cash value.');
   };
 
   return (

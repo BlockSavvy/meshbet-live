@@ -63,7 +63,7 @@ export default function RootLayout() {
   }, [loaded, error]);
 
   if (!loaded && !error) {
-    return null;
+    return <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#05070A" }} />;
   }
 
   const isWeb = Platform.OS === 'web';

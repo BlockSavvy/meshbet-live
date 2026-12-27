@@ -70,10 +70,25 @@ export default function SplashScreen() {
   const logoSize = isDesktop ? 80 : 128;
 
   return (
-    <View className="flex-1 bg-background items-center justify-center">
+    <View
+      className="flex-1 items-center justify-center"
+      style={{
+        flex: 1,
+        backgroundColor: "#05070A",
+        opacity: 1,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <LinearGradient
-        colors={[`${Colors.primary}33`, Colors.background, Colors.background]}
-        className="absolute inset-0"
+        colors={["#05070A", "#05070A", "#071018"]}
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, opacity: 1 }}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+      />
+      <LinearGradient
+        colors={[`${Colors.primary}22`, "transparent", "transparent"]}
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
       />

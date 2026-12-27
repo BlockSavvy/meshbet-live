@@ -142,6 +142,9 @@ export default function WalletScreen() {
               <Text className="text-xs mt-1" style={{ color: Colors.yellow }}>
                 Viewing-party play money. No cash value and no cash-out.
               </Text>
+              <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
+                Local device key used to sign peer-to-peer mesh predictions.
+              </Text>
               {locked > 0 && (
                 <Text className="text-xs font-mono mt-1" style={{ color: Colors.mutedForeground }}>
                   {locked.toLocaleString()} chips locked in open predictions
@@ -200,7 +203,7 @@ export default function WalletScreen() {
                 </Text>
               </Pressable>
               <Text className="text-xs mt-2" style={{ color: Colors.mutedForeground }}>
-                Used to sign mesh predictions. On-chain send and withdraw are not available in this beta.
+                Local device key used to sign peer-to-peer mesh predictions.
               </Text>
               {!wallet.hasBackup && (
                 <View className="flex-row items-center mt-2 gap-1">

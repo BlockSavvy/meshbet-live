@@ -51,6 +51,36 @@ describe('app store review polish', () => {
     assert.equal(read('lib/services/moderation.ts').includes('@meshbet.live'), false);
   });
 
+  it('keeps user-facing copy free of beta and unfinished banners', () => {
+    const files = [
+      'app/event/[id].tsx',
+      'app/(tabs)/wallet.tsx',
+      'app/(tabs)/profile.tsx',
+      'app/(tabs)/events.tsx',
+      'app/(tabs)/index.tsx',
+      'app/settings.tsx',
+      'app/host-stream.tsx',
+      'app/stream/[id].tsx',
+      'app/create-bet.tsx',
+      'components/UpgradeModal.tsx',
+      'components/web/WebPricing.tsx',
+      'components/MatchupHeader.tsx',
+    ];
+
+    for (const file of files) {
+      const contents = read(file).toLowerCase();
+      assert.equal(contents.includes('beta'), false, `${file} still mentions beta`);
+      assert.equal(contents.includes('coming later'), false, `${file} still looks unfinished`);
+      assert.equal(contents.includes('coming soon'), false, `${file} still looks unfinished`);
+    }
+
+    assert.equal(read('components/MatchupHeader.tsx').includes('Offline Bluetooth mesh room'), true);
+    assert.equal(read('app/(tabs)/wallet.tsx').includes('Local device key used to sign peer-to-peer mesh predictions.'), true);
+    assert.equal(read('app/(tabs)/wallet.tsx').split('Local device key used to sign peer-to-peer mesh predictions.').length >= 2, true);
+    assert.equal(read('app/(tabs)/events.tsx').includes('normalizeSportLabel'), true);
+    assert.equal(read('components/mesh/ScanRadar.tsx').includes('className='), false);
+  });
+
   it('builds deterministic local avatar initials and colors', () => {
     assert.equal(getAvatarInitials('Mesh Fan'), 'MF');
     assert.equal(getAvatarInitials('solo'), 'SO');

@@ -221,7 +221,7 @@ export default function SettingsScreen() {
             <View className="flex-1">
               <Text className="font-bold text-white">Hybrid Relay</Text>
               <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
-                Not available in this beta
+                Bluetooth mesh is the nearby transport for v1.0
               </Text>
             </View>
           </View>

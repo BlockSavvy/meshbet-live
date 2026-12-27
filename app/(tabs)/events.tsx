@@ -1,20 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { View, Text, ScrollView, Pressable, RefreshControl, Platform, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Header } from "@/components/layout/Header";
 import { Colors } from "@/constants/Colors";
+import { EventMatchCard } from "@/components/EventMatchCard";
 import { sportsDataService, SportEvent } from "@/lib/services/sportsData";
-
-const SPORT_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  'mma_mixed_martial_arts': 'fitness',
-  'americanfootball_nfl': 'american-football',
-  'basketball_nba': 'basketball',
-  'baseball_mlb': 'baseball',
-  'soccer': 'football',
-  'icehockey_nhl': 'snow',
-};
+import { normalizeSportLabel, sportFilterSortValue } from "@/lib/sportLabels";
 
 export default function EventsScreen() {
   const [events, setEvents] = useState<SportEvent[]>([]);
@@ -43,20 +35,9 @@ export default function EventsScreen() {
     fetchEvents();
   }, [fetchEvents]);
 
-  const filteredEvents = selectedSport === 'all' 
-    ? events 
+  const filteredEvents = selectedSport === 'all'
+    ? events
     : events.filter(e => e.sport === selectedSport);
-
-  const getOdds = (event: SportEvent) => {
-    if (!event.bookmakers || event.bookmakers.length === 0) return null;
-    const market = event.bookmakers[0].markets.find(m => m.key === 'h2h');
-    if (!market) return null;
-    return market.outcomes;
-  };
-
-  const getSportIcon = (sport: string) => {
-    return SPORT_ICONS[sport] || 'trophy';
-  };
 
   const { width } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
@@ -64,7 +45,9 @@ export default function EventsScreen() {
   const isWide = isWeb && width >= 1440;
   const gridColumns = isWide ? 3 : isDesktop ? 2 : 1;
 
-  const sports = ['all', ...new Set(events.map(e => e.sport))];
+  const sports = ['all', ...Array.from(new Set(events.map(e => e.sport)))].sort(
+    (a, b) => sportFilterSortValue(a) - sportFilterSortValue(b)
+  );
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={isDesktop ? [] : ["top"]}>
@@ -76,7 +59,7 @@ export default function EventsScreen() {
           </Text>
         </View>
       )}
-      
+
       {isDesktop && (
         <View style={{ paddingHorizontal: 48, paddingTop: 32, paddingBottom: 16 }}>
           <Text style={{ fontSize: 32, fontWeight: 'bold', color: Colors.foreground, marginBottom: 8 }}>
@@ -89,41 +72,49 @@ export default function EventsScreen() {
           </Text>
         </View>
       )}
-      
-      <ScrollView 
-        horizontal 
+
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         className="max-h-12 mb-2"
         style={{ paddingHorizontal: isDesktop ? 48 : 16 }}
-        contentContainerStyle={{ alignItems: 'center', gap: 8 }}
+        contentContainerStyle={{ alignItems: 'center', gap: 8, paddingVertical: 4 }}
       >
-        {sports.map((sport) => (
-          <Pressable
-            key={sport}
-            onPress={() => setSelectedSport(sport)}
-            style={({ hovered }: any) => ({
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-              borderRadius: 20,
-              backgroundColor: selectedSport === sport ? Colors.primary : hovered ? 'rgba(255,255,255,0.1)' : Colors.card,
-              borderWidth: 1,
-              borderColor: selectedSport === sport ? Colors.primary : 'transparent',
-              transition: 'all 0.2s' as any,
-            })}
-          >
-            <Text 
-              className="text-xs font-bold uppercase"
-              style={{ 
-                color: selectedSport === sport ? Colors.primaryForeground : Colors.mutedForeground 
+        {sports.map((sport) => {
+          const active = selectedSport === sport;
+          return (
+            <Pressable
+              key={sport}
+              onPress={() => setSelectedSport(sport)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 20,
+                backgroundColor: active ? Colors.primary : Colors.card,
+                borderWidth: 1,
+                borderColor: active ? Colors.primary : 'rgba(255,255,255,0.14)',
+                shadowColor: active ? Colors.primary : 'transparent',
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: active ? 0.45 : 0,
+                shadowRadius: 8,
               }}
             >
-              {sport === 'all' ? 'All' : sport.split('_').pop()}
-            </Text>
-          </Pressable>
-        ))}
+              <Text
+                style={{
+                  color: active ? Colors.primaryForeground : '#D4D4D8',
+                  fontSize: 12,
+                  fontWeight: '800',
+                  letterSpacing: 0.8,
+                }}
+              >
+                {normalizeSportLabel(sport)}
+              </Text>
+            </Pressable>
+          );
+        })}
       </ScrollView>
 
-      <ScrollView 
+      <ScrollView
         className="flex-1"
         style={{ paddingHorizontal: isDesktop ? 48 : 16 }}
         refreshControl={
@@ -149,8 +140,8 @@ export default function EventsScreen() {
             </Text>
           </View>
         ) : (
-          <View 
-            style={{ 
+          <View
+            style={{
               flexDirection: isDesktop ? 'row' : 'column',
               flexWrap: isDesktop ? 'wrap' : 'nowrap',
               gap: 16,
@@ -158,114 +149,16 @@ export default function EventsScreen() {
               maxWidth: isDesktop ? 1400 : undefined,
             }}
           >
-            {filteredEvents.map((event) => {
-              const odds = getOdds(event);
-              const timeLabel = sportsDataService.formatTime(event.commenceTime);
-              const isLive = timeLabel === 'LIVE';
-
-              return (
-                <Pressable
-                  key={event.id}
-                  style={({ hovered }: any) => ({
-                    padding: 16,
-                    borderRadius: 16,
-                    backgroundColor: Colors.card,
-                    borderWidth: 1,
-                    borderColor: isLive ? `${Colors.secondary}50` : hovered ? `${Colors.primary}30` : 'transparent',
-                    width: isDesktop ? `calc(${100 / gridColumns}% - ${(16 * (gridColumns - 1)) / gridColumns}px)` as any : '100%',
-                    transform: hovered ? [{ scale: 1.01 }] : [],
-                    transition: 'all 0.2s' as any,
-                  })}
-                >
-                  <View className="flex-row items-center justify-between mb-3">
-                    <View className="flex-row items-center gap-2">
-                      <View 
-                        className="w-8 h-8 rounded-full items-center justify-center"
-                        style={{ backgroundColor: `${Colors.primary}20` }}
-                      >
-                        <Ionicons 
-                          name={getSportIcon(event.sport)} 
-                          size={16} 
-                          color={Colors.primary} 
-                        />
-                      </View>
-                      <Text className="text-xs uppercase" style={{ color: Colors.mutedForeground }}>
-                        {event.sportTitle}{event.isSample ? ' • SAMPLE' : ''}
-                      </Text>
-                    </View>
-                    <View 
-                      className="px-2 py-1 rounded"
-                      style={{ 
-                        backgroundColor: isLive ? `${Colors.secondary}20` : `${Colors.primary}20` 
-                      }}
-                    >
-                      <Text 
-                        className="text-xs font-bold"
-                        style={{ color: isLive ? Colors.secondary : Colors.primary }}
-                      >
-                        {timeLabel}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View className="flex-row items-center justify-between mb-3">
-                    <View className="flex-1">
-                      <Text className="font-bold mb-1" style={{ color: Colors.foreground }}>
-                        {event.homeTeam}
-                      </Text>
-                      <Text className="text-sm" style={{ color: Colors.mutedForeground }}>
-                        vs
-                      </Text>
-                      <Text className="font-bold mt-1" style={{ color: Colors.foreground }}>
-                        {event.awayTeam}
-                      </Text>
-                    </View>
-
-                    {odds && (
-                      <View className="items-end gap-2">
-                        {odds.map((outcome) => (
-                          <View 
-                            key={outcome.name}
-                            className="px-3 py-1 rounded"
-                            style={{ backgroundColor: `${Colors.primary}15` }}
-                          >
-                            <Text 
-                              className="text-sm font-mono font-bold"
-                              style={{ 
-                                color: outcome.price > 0 ? Colors.green : Colors.foreground 
-                              }}
-                            >
-                              {sportsDataService.formatOdds(outcome.price)}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-
-                  <View className="flex-row gap-2">
-                    <Pressable
-                      onPress={() => router.push({ pathname: '/create-bet', params: { eventId: event.id } })}
-                      className="flex-1 py-2 rounded-lg items-center"
-                      style={{ backgroundColor: `${Colors.primary}20` }}
-                    >
-                      <Text className="text-xs font-bold" style={{ color: Colors.primary }}>
-                        CREATE BET
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => router.push(`/event/${event.id}`)}
-                      className="flex-1 py-2 rounded-lg items-center"
-                      style={{ backgroundColor: `${Colors.secondary}20` }}
-                    >
-                      <Text className="text-xs font-bold" style={{ color: Colors.secondary }}>
-                        JOIN ROOM
-                      </Text>
-                    </Pressable>
-                  </View>
-                </Pressable>
-              );
-            })}
+            {filteredEvents.map((event) => (
+              <View
+                key={event.id}
+                style={{
+                  width: isDesktop ? (`calc(${100 / gridColumns}% - ${(16 * (gridColumns - 1)) / gridColumns}px)` as any) : '100%',
+                }}
+              >
+                <EventMatchCard event={event} />
+              </View>
+            ))}
           </View>
         )}
       </ScrollView>

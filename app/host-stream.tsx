@@ -17,11 +17,10 @@ export default function HostStreamScreen() {
           <Ionicons name="videocam-off" size={36} color={Colors.secondary} />
         </View>
         <Text className="text-2xl font-bold text-white text-center mb-3">
-          Streaming is not in this beta
+          Viewing Party Room
         </Text>
         <Text className="text-center leading-6 mb-8" style={{ color: Colors.mutedForeground }}>
-          MeshBet Live v1 is an offline viewing-party app for mesh chat and play-chip predictions.
-          Peer-to-peer video is not available yet, so this screen does not start a broadcast.
+          MeshBet Live v1.0 is an offline viewing-party app for mesh chat and play-chip predictions with nearby fans. Open an event room to join the conversation.
         </Text>
         <Pressable
           onPress={() => router.back()}

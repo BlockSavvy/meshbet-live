@@ -49,6 +49,11 @@ export default function MeshTab() {
           <Text className="text-sm mt-1 text-center" style={{ color: Colors.mutedForeground }}>
             {snapshot.phase === "idle" && !scanning ? "Discover nearby mesh networks" : subtitle}
           </Text>
+          {scanning ? (
+            <Text className="text-xs mt-2 text-center" style={{ color: Colors.primary }}>
+              Keep MeshBet open on both phones within 30 ft
+            </Text>
+          ) : null}
 
           <Pressable
             onPress={() => {

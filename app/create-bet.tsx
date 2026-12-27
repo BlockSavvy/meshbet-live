@@ -8,6 +8,11 @@ import { Header } from "@/components/layout/Header";
 import { Colors } from "@/constants/Colors";
 import { bettingService } from "@/lib/services/betting";
 import { sportsDataService, SportEvent } from "@/lib/services/sportsData";
+import { decimalMultiplierFromPrice, formatAmericanOdds } from "@/lib/odds";
+import { formatEventStart } from "@/lib/eventTime";
+import { normalizeSportLabel } from "@/lib/sportLabels";
+import { TeamBadge } from "@/components/TeamBadge";
+import { oddsForTeam } from "@/lib/eventOdds";
 import ConfettiCannon from 'react-native-confetti-cannon';
 
 export default function CreateBetScreen() {
@@ -35,6 +40,10 @@ export default function CreateBetScreen() {
           setSelectedEvent(event);
           setYourSelection(event.homeTeam);
           setOpponentSelection(event.awayTeam);
+          const listed = oddsForTeam(event, event.homeTeam);
+          if (listed !== null) {
+            setOdds(Number(decimalMultiplierFromPrice(listed).toFixed(2)));
+          }
         }
       }
     };
@@ -85,13 +94,17 @@ export default function CreateBetScreen() {
                 >
                   Select Event
                 </Text>
-                {events.slice(0, 5).map((event) => (
+                {events.slice(0, 8).map((event) => (
                   <Pressable
                     key={event.id}
                     onPress={() => {
                       setSelectedEvent(event);
                       setYourSelection(event.homeTeam);
                       setOpponentSelection(event.awayTeam);
+                      const listed = oddsForTeam(event, event.homeTeam);
+                      if (listed !== null) {
+                        setOdds(Number(decimalMultiplierFromPrice(listed).toFixed(2)));
+                      }
                     }}
                     className="p-4 rounded-xl mb-3"
                     style={{
@@ -100,9 +113,15 @@ export default function CreateBetScreen() {
                       borderColor: "rgba(255,255,255,0.1)",
                     }}
                   >
-                    <Text className="font-bold text-white">{event.homeTeam} vs {event.awayTeam}</Text>
+                    <View className="flex-row items-center gap-2 mb-2">
+                      <TeamBadge name={event.awayTeam} sport={event.sport} size={28} />
+                      <TeamBadge name={event.homeTeam} sport={event.sport} size={28} />
+                      <Text className="font-bold text-white flex-1">
+                        {event.awayTeam} vs {event.homeTeam}
+                      </Text>
+                    </View>
                     <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
-                      {event.sportTitle} • {sportsDataService.formatTime(event.commenceTime)}
+                      {normalizeSportLabel(event.sport, event.sportTitle)} • {formatEventStart(event.commenceTime).label}
                     </Text>
                   </Pressable>
                 ))}
@@ -118,12 +137,16 @@ export default function CreateBetScreen() {
                   }}
                 >
                   <View className="flex-row justify-between items-center">
-                    <View>
+                    <View className="flex-1 mr-3">
+                      <View className="flex-row items-center gap-2 mb-2">
+                        <TeamBadge name={selectedEvent.awayTeam} sport={selectedEvent.sport} size={28} />
+                        <TeamBadge name={selectedEvent.homeTeam} sport={selectedEvent.sport} size={28} />
+                      </View>
                       <Text className="font-bold text-white">
-                        {selectedEvent.homeTeam} vs {selectedEvent.awayTeam}
+                        {selectedEvent.awayTeam} vs {selectedEvent.homeTeam}
                       </Text>
                       <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
-                        {selectedEvent.sportTitle}
+                        {normalizeSportLabel(selectedEvent.sport, selectedEvent.sportTitle)} • {formatEventStart(selectedEvent.commenceTime).label}
                       </Text>
                     </View>
                     <Pressable onPress={() => setSelectedEvent(null)}>
@@ -146,6 +169,10 @@ export default function CreateBetScreen() {
                         onPress={() => {
                           setYourSelection(team);
                           setOpponentSelection(team === selectedEvent.homeTeam ? selectedEvent.awayTeam : selectedEvent.homeTeam);
+                          const listed = oddsForTeam(selectedEvent, team);
+                          if (listed !== null) {
+                            setOdds(Number(decimalMultiplierFromPrice(listed).toFixed(2)));
+                          }
                         }}
                         className="flex-1 h-14 rounded-xl items-center justify-center"
                         style={{
@@ -157,7 +184,7 @@ export default function CreateBetScreen() {
                         <Text
                           className="font-bold text-sm"
                           style={{ color: yourSelection === team ? Colors.primaryForeground : Colors.foreground }}
-                          numberOfLines={1}
+                          numberOfLines={2}
                         >
                           {team}
                         </Text>
@@ -172,10 +199,10 @@ export default function CreateBetScreen() {
                       className="text-xs font-bold uppercase tracking-widest"
                       style={{ color: Colors.mutedForeground }}
                     >
-                      Odds (Decimal)
+                      American Odds
                     </Text>
                     <Text className="font-mono font-bold" style={{ color: Colors.primary }}>
-                      {odds.toFixed(2)}x
+                      {formatAmericanOdds(odds)}
                     </Text>
                   </View>
                   <View
@@ -311,7 +338,7 @@ export default function CreateBetScreen() {
                   Event
                 </Text>
                 <Text className="text-lg font-bold text-white mt-1">
-                  {selectedEvent.homeTeam} vs {selectedEvent.awayTeam}
+                  {selectedEvent.awayTeam} vs {selectedEvent.homeTeam}
                 </Text>
               </View>
 
@@ -329,7 +356,7 @@ export default function CreateBetScreen() {
                     Odds
                   </Text>
                   <Text className="text-xl font-mono font-bold" style={{ color: Colors.secondary }}>
-                    {odds.toFixed(2)}x
+                    {formatAmericanOdds(odds)}
                   </Text>
                 </View>
               </View>

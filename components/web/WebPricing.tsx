@@ -80,7 +80,7 @@ export function WebPricing() {
               maxWidth: 500,
             }}
           >
-            This beta is free. Pro subscriptions are not available yet.
+            MeshBet Live is free. Play chips have no cash value and no cash-out.
           </Text>
         </View>
 
