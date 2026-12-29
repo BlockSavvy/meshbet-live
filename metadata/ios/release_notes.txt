@@ -1,9 +1,9 @@
-MeshBet Live now uses free fan picks scored with points, streaks, and a nearby leaderboard.
+The live event is the center of MeshBet Live again.
 
+• Lobby and Live Events lead with live and upcoming games
+• Event rooms open on free picks, Prop Duel, Pick'em Blitz, and the room leaderboard
+• Mesh challenges stay tied to the viewing party
+• Trivia, side games, and chess are available between plays
 • Bluetooth mesh chat and nearby peer discovery
-• Event rooms for viewing parties
-• Free pick'em predictions with signed picks and confirmed results
-• Local device key for message authenticity
-• Mute, block, and report controls for mesh chat
 
 No currency of any kind. No real or simulated gambling, and no video streaming in this version.

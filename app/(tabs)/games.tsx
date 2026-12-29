@@ -13,7 +13,7 @@ import { bitchatService, type BitchatPeer } from "@/lib/services/bitchat";
 export default function GamesHubScreen() {
   const [peers, setPeers] = useState<BitchatPeer[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
-  const [selectedGame, setSelectedGame] = useState<GameId>("chess");
+  const [selectedGame, setSelectedGame] = useState<GameId>("trivia-showdown");
 
   const refresh = useCallback(async () => {
     await gamesMeshService.initialize();
@@ -50,7 +50,7 @@ export default function GamesHubScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-      <Header title="GAMES" />
+      <Header title="BETWEEN PLAYS" />
       <ScrollView className="flex-1 px-4 pt-4">
         {incoming.map((challenge) => (
           <View
@@ -84,10 +84,13 @@ export default function GamesHubScreen() {
           </View>
         ))}
 
-        <Text className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: Colors.mutedForeground }}>
-          Installed
+        <Text className="text-xs mb-3" style={{ color: Colors.mutedForeground }}>
+          Extra games for timeouts and halftime. The live event room is still the main loop: free picks, Prop Duel, and Pick'em Blitz.
         </Text>
-        {GAME_PACK.map((game) => (
+        <Text className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: Colors.mutedForeground }}>
+          More games
+        </Text>
+        {GAME_PACK.filter((game) => game.id === "trivia-showdown" || game.id === "side-games" || game.id === "chess").map((game) => (
           <Pressable
             key={game.id}
             onPress={() => setSelectedGame(game.id)}
@@ -146,6 +149,9 @@ export default function GamesHubScreen() {
           ))
         )}
 
+        <Pressable onPress={() => router.push("/(tabs)/events")} className="mb-3">
+          <Text style={{ color: Colors.primary }}>Back to live events →</Text>
+        </Pressable>
         <Pressable onPress={() => router.push("/(tabs)/picks")} className="mb-8">
           <Text style={{ color: Colors.primary }}>Open picks leaderboard →</Text>
         </Pressable>

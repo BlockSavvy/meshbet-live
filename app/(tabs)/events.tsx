@@ -35,9 +35,15 @@ export default function EventsScreen() {
     fetchEvents();
   }, [fetchEvents]);
 
-  const filteredEvents = selectedSport === 'all'
+  const filteredEvents = (selectedSport === 'all'
     ? events
-    : events.filter(e => e.sport === selectedSport);
+    : events.filter(e => e.sport === selectedSport)
+  ).slice().sort((a, b) => {
+    const aLive = new Date(a.commenceTime).getTime() <= Date.now() ? 0 : 1;
+    const bLive = new Date(b.commenceTime).getTime() <= Date.now() ? 0 : 1;
+    if (aLive !== bLive) return aLive - bLive;
+    return new Date(a.commenceTime).getTime() - new Date(b.commenceTime).getTime();
+  });
 
   const { width } = useWindowDimensions();
   const isWeb = Platform.OS === 'web';
