@@ -297,6 +297,13 @@ export default function EventRoomScreen() {
                   returnKeyType="send"
                 />
                 <Pressable
+                  onPress={() => router.push("/(tabs)/games")}
+                  className="h-12 px-3 rounded-xl items-center justify-center"
+                  style={{ backgroundColor: `${Colors.secondary}30` }}
+                >
+                  <Text className="text-xs font-bold" style={{ color: Colors.secondary }}>+ Challenge</Text>
+                </Pressable>
+                <Pressable
                   onPress={sendMessage}
                   className="w-12 h-12 rounded-xl items-center justify-center"
                   style={{ backgroundColor: Colors.primary }}

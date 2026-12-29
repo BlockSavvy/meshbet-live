@@ -2,6 +2,7 @@ import { View, Text, Pressable } from "react-native";
 import { router, usePathname } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/constants/Colors";
+import { MeshStatusPill } from "@/components/MeshStatusPill";
 
 interface HeaderProps {
   title: string;
@@ -43,8 +44,9 @@ export function Header({
         </Text>
       </View>
 
-      {showNotifications && (
-        <View className="flex-row gap-2">
+      <View className="flex-row items-center gap-2">
+        <MeshStatusPill />
+        {showNotifications && (
           <Pressable
             className="w-10 h-10 rounded-full items-center justify-center"
             style={{
@@ -52,13 +54,9 @@ export function Header({
             }}
           >
             <Ionicons name="notifications-outline" size={20} color={Colors.foreground} />
-            <View
-              className="absolute top-1 right-1 w-2 h-2 rounded-full"
-              style={{ backgroundColor: Colors.primary }}
-            />
           </Pressable>
-        </View>
-      )}
+        )}
+      </View>
     </View>
   );
 }

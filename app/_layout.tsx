@@ -11,6 +11,9 @@ import { deviceKeyService } from "@/lib/services/deviceKey";
 import { picksService } from "@/lib/services/picks";
 import { subscriptionService } from "@/lib/services/subscription";
 import { moderationService } from "@/lib/services/moderation";
+import { bitchatService } from "@/lib/services/bitchat";
+import { gamesMeshService } from "@/lib/services/gamesMesh";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import "../global.css";
 
 SplashScreen.preventAutoHideAsync();
@@ -42,6 +45,11 @@ export default function RootLayout() {
         await subscriptionService.initialize();
         await picksService.initialize();
         await moderationService.initialize();
+        const meshEnabled = await AsyncStorage.getItem("mesh_enabled");
+        if (meshEnabled === "true") {
+          await bitchatService.startServices();
+          await gamesMeshService.initialize();
+        }
         console.log('[App] All services initialized');
       } catch (error) {
         console.error('[App] Failed to initialize services:', error);
@@ -108,6 +116,7 @@ export default function RootLayout() {
         <Stack.Screen name="scan" options={{ presentation: isWeb ? "card" : "modal" }} />
         <Stack.Screen name="event/[id]" />
         <Stack.Screen name="create-pick" options={{ presentation: isWeb ? "card" : "modal" }} />
+        <Stack.Screen name="game/[id]" />
         <Stack.Screen name="settings" />
       </Stack>
     </GestureHandlerRootView>
