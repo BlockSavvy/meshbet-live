@@ -6,11 +6,9 @@ import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { WebLayout } from "@/components/web";
-import { streamingService } from "@/lib/services/streaming";
 import { sportsDataService } from "@/lib/services/sportsData";
-import { walletService } from "@/lib/services/wallet";
-import { bettingService } from "@/lib/services/betting";
-import { feeService } from "@/lib/services/fees";
+import { deviceKeyService } from "@/lib/services/deviceKey";
+import { picksService } from "@/lib/services/picks";
 import { subscriptionService } from "@/lib/services/subscription";
 import { moderationService } from "@/lib/services/moderation";
 import "../global.css";
@@ -37,15 +35,12 @@ export default function RootLayout() {
           console.log('[App] Sports API key configured');
         } else {
           sportsDataService.loadApiKeyFromEnv();
-          console.log('[App] No Odds API key configured; using labeled sample events');
+          console.log('[App] No event API key configured; using labeled sample events');
         }
         
-        await walletService.initialize();
-        await walletService.loadExistingWallet();
-        await feeService.initialize();
+        await deviceKeyService.initialize();
         await subscriptionService.initialize();
-        await bettingService.initialize();
-        await streamingService.initialize();
+        await picksService.initialize();
         await moderationService.initialize();
         console.log('[App] All services initialized');
       } catch (error) {
@@ -112,10 +107,8 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ animation: isWeb ? "none" : "fade" }} />
         <Stack.Screen name="scan" options={{ presentation: isWeb ? "card" : "modal" }} />
         <Stack.Screen name="event/[id]" />
-        <Stack.Screen name="create-bet" options={{ presentation: isWeb ? "card" : "modal" }} />
+        <Stack.Screen name="create-pick" options={{ presentation: isWeb ? "card" : "modal" }} />
         <Stack.Screen name="settings" />
-        <Stack.Screen name="host-stream" />
-        <Stack.Screen name="stream/[id]" />
       </Stack>
     </GestureHandlerRootView>
   );

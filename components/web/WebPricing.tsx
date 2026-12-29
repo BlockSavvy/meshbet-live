@@ -9,22 +9,22 @@ interface PlanFeature {
 }
 
 const FREE_FEATURES: PlanFeature[] = [
-  { text: 'P2P betting on mesh', included: true },
-  { text: 'Live sports odds', included: true },
+  { text: 'Bluetooth mesh chat', included: true },
+  { text: 'Live event schedules', included: true },
   { text: 'Basic stats tracking', included: true },
   { text: 'Chat in rooms', included: true },
-  { text: 'Play-chip predictions', included: true },
+  { text: 'Free fan picks', included: true },
   { text: 'Advanced analytics', included: false },
   { text: 'Custom rooms', included: false },
   { text: 'Venue mode', included: false },
 ];
 
 const PRO_FEATURES: PlanFeature[] = [
-  { text: 'P2P betting on mesh', included: true },
-  { text: 'Live sports odds', included: true },
+  { text: 'Bluetooth mesh chat', included: true },
+  { text: 'Live event schedules', included: true },
   { text: 'Advanced stats & analytics', included: true },
   { text: 'Chat in rooms', included: true },
-  { text: 'Play-chip predictions', included: true },
+  { text: 'Free fan picks', included: true },
   { text: 'Custom branded rooms', included: true },
   { text: 'Priority relay access', included: true },
   { text: 'Venue/House mode', included: true },
@@ -80,7 +80,7 @@ export function WebPricing() {
               maxWidth: 500,
             }}
           >
-            MeshBet Live is free. Play chips have no cash value and no cash-out.
+            MeshBet Live is free. Fan picks are scored with points only.
           </Text>
         </View>
 
@@ -257,7 +257,7 @@ export function WebPricing() {
           >
             <Ionicons name="shield-checkmark" size={18} color={Colors.green} />
             <Text style={{ fontSize: 13, color: Colors.green }}>
-              Ultra-low 0.75% platform fees on all bets
+              Free fan picks scored with points and streaks
             </Text>
           </View>
         </View>

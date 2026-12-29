@@ -1,28 +1,28 @@
 MeshBet Live is an offline-first viewing-party app for friends watching sports and fights together.
 
-Connect nearby iPhones over Bluetooth mesh, chat in the room without internet, and make friendly play-chip predictions on the game. Play chips have no cash value. There is nothing to buy, deposit, or cash out.
+Connect nearby iPhones over Bluetooth mesh, chat in the room without internet, and make free fan picks on the game. Picks are scored with points, streaks, and a nearby leaderboard. There is no currency of any kind.
 
 BLUETOOTH MESH CHAT
 Find nearby phones over Bluetooth and chat during the game, even when the venue Wi-Fi or cell signal drops. No account and no internet connection are required for mesh chat.
 
-VIEWING-PARTY PREDICTIONS
-Create a play-chip prediction on a sports or fight event, and let someone nearby accept it. Everyone starts with the same play-chip balance. Play chips are for fun only and cannot be purchased, transferred for money, or withdrawn.
+FREE FAN PICKS
+Pick a side on a sports or fight event. Everyone can join. Correct picks earn points. There is nothing to buy, deposit, or redeem.
 
-SIGNED PREDICTIONS
-Predictions, acceptances, and results are signed by a local signing wallet on your phone, so peers can check who created or accepted each one. The signing wallet never holds money.
+SIGNED PICKS
+Picks and confirmed results are signed by a local device key on your phone, so peers can check who created each one.
 
-EVENT ROOMS AND FAIR SETTLEMENT
-Join an event room, see nearby peers, chat, and view open predictions. When the event ends, one party proposes the winner and the other confirms. A prediction settles only after both parties agree.
+EVENT ROOMS AND CONFIRMED RESULTS
+Join an event room, see nearby peers, chat, and view fan picks. When the event ends, one fan proposes the winner and another confirms. Points are scored only after confirmation.
 
 EVENTS
-Browse event listings for football, basketball, baseball, hockey, soccer, and fights. When live listings are not configured, the app shows clearly labeled sample events.
+Browse event listings, start times, and scores for football, basketball, baseball, hockey, soccer, and fights. When live listings are not configured, the app shows clearly labeled sample events.
 
-YOUR KEYS STAY ON YOUR PHONE
-Your signing wallet and its 12-word recovery phrase are stored in secure storage on your device. Export the phrase only after you confirm, or use Emergency Wipe to delete local app data, including the wallet.
+YOUR KEY STAYS ON YOUR PHONE
+A local device key used to sign mesh messages is stored in secure storage on your device. Use Emergency Wipe to delete local app data, including that key.
 
 SAFETY CONTROLS
 Long-press a chat message to mute, block, or report a peer. Blocked and muted peers' messages are hidden on your device.
 
-MeshBet Live is for entertainment at viewing parties with friends. It is not a sportsbook, does not involve real-money wagering, does not offer escrow or cryptocurrency payments, and does not stream video.
+MeshBet Live is for entertainment at viewing parties with friends. It is not a sportsbook, does not involve real or simulated gambling, does not use virtual currency, and does not stream video.
 
 Please follow local laws and use the app only with people you trust. Mesh chat broadcasts can be seen by nearby compatible devices, so avoid sharing sensitive information in chat.

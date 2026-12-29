@@ -16,6 +16,17 @@ function read(relativePath: string): string {
   return readFileSync(resolve(root, relativePath), 'utf8');
 }
 
+const FORBIDDEN = [
+  /\bbetting\b/i,
+  /\bwager/i,
+  /\bodds\b/i,
+  /\bstake/i,
+  /\bpayout/i,
+  /\bchips?\b/i,
+  /\bcash\b/i,
+  /\bwallet\b/i,
+];
+
 describe('app store review polish', () => {
   it('keeps iOS keywords within Apple’s 100-character limit and avoids league trademarks', () => {
     const keywords = read('metadata/ios/keywords.txt').trim();
@@ -24,6 +35,11 @@ describe('app store review polish', () => {
     assert.equal(keywords.includes('NFL'), false);
     assert.equal(keywords.includes('NBA'), false);
     assert.equal(keywords.includes(', '), false);
+  });
+
+  it('keeps the iOS subtitle within 30 characters', () => {
+    const subtitle = read('metadata/ios/subtitle.txt').trim();
+    assert.ok(subtitle.length <= 30, `subtitle is ${subtitle.length} characters`);
   });
 
   it('uses a working support contact and GitHub Pages URLs', () => {
@@ -51,32 +67,38 @@ describe('app store review polish', () => {
     assert.equal(read('lib/services/moderation.ts').includes('@meshbet.live'), false);
   });
 
-  it('keeps user-facing copy free of beta and unfinished banners', () => {
+  it('keeps user-facing copy free of beta, unfinished banners, and gambling language', () => {
     const files = [
       'app/event/[id].tsx',
-      'app/(tabs)/wallet.tsx',
+      'app/(tabs)/picks.tsx',
       'app/(tabs)/profile.tsx',
       'app/(tabs)/events.tsx',
       'app/(tabs)/index.tsx',
       'app/settings.tsx',
-      'app/host-stream.tsx',
-      'app/stream/[id].tsx',
-      'app/create-bet.tsx',
+      'app/create-pick.tsx',
+      'app/onboarding.tsx',
       'components/UpgradeModal.tsx',
       'components/web/WebPricing.tsx',
       'components/MatchupHeader.tsx',
+      'metadata/ios/description.txt',
+      'metadata/ios/promotional_text.txt',
+      'docs/index.html',
     ];
 
     for (const file of files) {
-      const contents = read(file).toLowerCase();
-      assert.equal(contents.includes('beta'), false, `${file} still mentions beta`);
-      assert.equal(contents.includes('coming later'), false, `${file} still looks unfinished`);
-      assert.equal(contents.includes('coming soon'), false, `${file} still looks unfinished`);
+      const contents = read(file);
+      const lowered = contents.toLowerCase();
+      assert.equal(lowered.includes('beta'), false, `${file} still mentions beta`);
+      assert.equal(lowered.includes('coming later'), false, `${file} still looks unfinished`);
+      assert.equal(lowered.includes('coming soon'), false, `${file} still looks unfinished`);
+      for (const pattern of FORBIDDEN) {
+        assert.equal(pattern.test(contents), false, `${file} still matches ${pattern}`);
+      }
+      const withoutAppName = contents.replace(/MeshBet/gi, '');
+      assert.equal(/\bbet(s|ting)?\b/i.test(withoutAppName), false, `${file} still uses bet wording`);
     }
 
     assert.equal(read('components/MatchupHeader.tsx').includes('Offline Bluetooth mesh room'), true);
-    assert.equal(read('app/(tabs)/wallet.tsx').includes('Local device key used to sign peer-to-peer mesh predictions.'), true);
-    assert.equal(read('app/(tabs)/wallet.tsx').split('Local device key used to sign peer-to-peer mesh predictions.').length >= 2, true);
     assert.equal(read('app/(tabs)/events.tsx').includes('normalizeSportLabel'), true);
     assert.equal(read('components/mesh/ScanRadar.tsx').includes('className='), false);
   });

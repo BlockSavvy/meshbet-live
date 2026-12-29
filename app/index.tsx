@@ -142,7 +142,7 @@ export default function SplashScreen() {
             letterSpacing: 3,
           }}
         >
-          Decentralized Live Betting
+          Offline Viewing Parties
         </Text>
       </Animated.View>
 

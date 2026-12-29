@@ -12,45 +12,45 @@ interface Feature {
 
 const FEATURES: Feature[] = [
   {
-    icon: 'wallet',
-    title: 'Play-Chip Predictions',
-    description: 'Viewing-party play chips with no cash value. Results settle after both parties confirm.',
+    icon: 'trophy',
+    title: 'Free Fan Picks',
+    description: 'Call the winner with friends. Correct picks earn points and streaks on a nearby leaderboard.',
     color: Colors.green,
   },
   {
     icon: 'bluetooth',
     title: 'Bluetooth Mesh',
-    description: 'Connect with nearby bettors without internet. Perfect for stadiums, bars, and parties.',
+    description: 'Connect with nearby fans without internet. Perfect for stadiums, bars, and parties.',
     color: Colors.primary,
   },
   {
     icon: 'lock-closed',
-    title: 'Signed Predictions',
-    description: 'Create, accept, and settle messages are signed with a local wallet and verified on receive.',
+    title: 'Signed Picks',
+    description: 'Picks and results are signed with a local device key and verified on receive.',
     color: Colors.primary,
   },
   {
     icon: 'flash',
-    title: 'Mutual Settlement',
-    description: 'Both parties confirm the winner before play-chip results are applied.',
+    title: 'Confirmed Results',
+    description: 'Fans confirm the winner before points are scored on the leaderboard.',
     color: Colors.yellow,
   },
   {
     icon: 'people',
-    title: 'Social Betting',
-    description: 'See what your crew is betting on. Join rooms and chat during games.',
+    title: 'Viewing Parties',
+    description: 'See what your crew picked. Join rooms and chat during games.',
     color: Colors.secondary,
   },
   {
     icon: 'stats-chart',
-    title: 'Live Odds',
-    description: 'Real-time odds from major sportsbooks. NFL, NBA, UFC, and more.',
+    title: 'Live Schedules',
+    description: 'Event listings, start times, and scores for football, basketball, hockey, soccer, and fights.',
     color: Colors.primary,
   },
 ];
 
 export function WebFeatures() {
-  const { isDesktop, isWide, columns } = useResponsive();
+  const { isDesktop, isWide } = useResponsive();
 
   if (Platform.OS !== 'web') return null;
 
@@ -135,7 +135,7 @@ export function WebFeatures() {
               >
                 <Ionicons name={feature.icon} size={28} color={feature.color} />
               </View>
-              
+
               <Text
                 style={{
                   fontSize: 18,
@@ -146,7 +146,7 @@ export function WebFeatures() {
               >
                 {feature.title}
               </Text>
-              
+
               <Text
                 style={{
                   fontSize: 14,

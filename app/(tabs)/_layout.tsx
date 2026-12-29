@@ -58,7 +58,7 @@ export default function TabLayout() {
             }}
           />
           <Tabs.Screen
-            name="wallet"
+            name="picks"
             options={{
               title: "",
               tabBarIcon: () => (
@@ -74,7 +74,7 @@ export default function TabLayout() {
                     borderColor: Colors.background,
                   }}
                 >
-                  <Ionicons name="wallet" size={24} color={Colors.primaryForeground} />
+                  <Ionicons name="trophy" size={24} color={Colors.primaryForeground} />
                 </View>
               ),
             }}

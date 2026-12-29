@@ -6,13 +6,10 @@ const STORAGE_KEYS = {
   NOTIFICATIONS_ENABLED: 'meshbet_notifications_enabled',
 };
 
-export type NotificationType = 
-  | 'bet_received'
-  | 'bet_accepted'
-  | 'bet_settled'
-  | 'bet_cancelled'
-  | 'peer_joined'
-  | 'stream_started';
+export type NotificationType =
+  | 'pick_received'
+  | 'pick_scored'
+  | 'peer_joined';
 
 export interface NotificationPayload {
   type: NotificationType;
@@ -90,40 +87,23 @@ class NotificationService {
     }
   }
 
-  async notifyBetReceived(fromUser: string, amount: number, eventName: string): Promise<void> {
+  async notifyPickReceived(fromUser: string, eventName: string, selection: string): Promise<void> {
     await this.sendLocalNotification({
-      type: 'bet_received',
-      title: 'New Play-Chip Prediction',
-      body: `${fromUser} proposed ${amount} play chips on ${eventName}`,
-      data: { fromUser, amount, eventName },
+      type: 'pick_received',
+      title: 'New Fan Pick',
+      body: `${fromUser} picked ${selection} in ${eventName}`,
+      data: { fromUser, eventName, selection },
     });
   }
 
-  async notifyBetAccepted(byUser: string, amount: number, eventName: string): Promise<void> {
+  async notifyPickScored(correct: boolean, eventName: string): Promise<void> {
     await this.sendLocalNotification({
-      type: 'bet_accepted',
-      title: 'Prediction Accepted',
-      body: `${byUser} accepted your ${amount} play-chip prediction on ${eventName}`,
-      data: { byUser, amount, eventName },
-    });
-  }
-
-  async notifyBetSettled(won: boolean, amount: number, eventName: string): Promise<void> {
-    await this.sendLocalNotification({
-      type: 'bet_settled',
-      title: won ? 'Prediction Won' : 'Prediction Settled',
-      body: won 
-        ? `You won ${amount} play chips on ${eventName}`
-        : `Your ${amount} play-chip prediction on ${eventName} was settled`,
-      data: { won, amount, eventName },
-    });
-  }
-
-  async notifyBetCancelled(reason: string): Promise<void> {
-    await this.sendLocalNotification({
-      type: 'bet_cancelled',
-      title: 'Prediction Cancelled',
-      body: reason,
+      type: 'pick_scored',
+      title: correct ? 'Pick scored' : 'Pick closed',
+      body: correct
+        ? `Your pick on ${eventName} was correct. Points added to the leaderboard.`
+        : `Your pick on ${eventName} was scored. Check the leaderboard for updated points.`,
+      data: { correct, eventName },
     });
   }
 
@@ -135,15 +115,6 @@ class NotificationService {
         ? `${peerName} joined the ${eventName} viewing party`
         : `${peerName} connected to your mesh network`,
       data: { peerName, eventName },
-    });
-  }
-
-  async notifyStreamStarted(hostName: string, streamTitle: string): Promise<void> {
-    await this.sendLocalNotification({
-      type: 'stream_started',
-      title: 'Live Stream Started',
-      body: `${hostName} is now streaming: ${streamTitle}`,
-      data: { hostName, streamTitle },
     });
   }
 

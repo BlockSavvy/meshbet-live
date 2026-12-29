@@ -12,14 +12,14 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Lobby', icon: 'home', path: '/(tabs)' },
   { label: 'Live Events', icon: 'radio', path: '/(tabs)/events' },
-  { label: 'Wallet', icon: 'wallet', path: '/(tabs)/wallet' },
+  { label: 'Picks', icon: 'trophy', path: '/(tabs)/picks' },
   { label: 'Mesh Network', icon: 'git-network', path: '/(tabs)/mesh' },
   { label: 'Profile', icon: 'person', path: '/(tabs)/profile' },
 ];
 
 const SECONDARY_ITEMS: NavItem[] = [
   { label: 'Settings', icon: 'settings-outline', path: '/settings' },
-  { label: 'Create Bet', icon: 'add-circle', path: '/create-bet' },
+  { label: 'Make Pick', icon: 'add-circle', path: '/create-pick' },
 ];
 
 export function WebSidebar() {
@@ -56,7 +56,7 @@ export function WebSidebar() {
           letterSpacing: 3,
           marginTop: 2,
         }}>
-          DECENTRALIZED BETTING
+          VIEWING PARTY MESH
         </Text>
       </View>
 

@@ -30,7 +30,7 @@ export function UpgradeModal({ visible, onClose, feature }: Props) {
     setError(null);
     
     setLoading(false);
-    setError('MeshBet Live v1.0 is free. Play chips have no cash value.');
+    setError('MeshBet Live is free. Predictions are scored with points only.');
   };
   
   const handleRestore = async () => {
@@ -38,7 +38,7 @@ export function UpgradeModal({ visible, onClose, feature }: Props) {
     setError(null);
     
     setLoading(false);
-    setError('MeshBet Live v1.0 is free. Play chips have no cash value.');
+    setError('MeshBet Live is free. Predictions are scored with points only.');
   };
 
   return (

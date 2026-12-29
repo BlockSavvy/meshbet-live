@@ -1,7 +1,7 @@
 {
   "name": "MeshBet Live",
   "short_name": "MeshBet",
-  "description": "Decentralized P2P sports betting over Bluetooth mesh. Host offline betting parties at bars, watch parties, or anywhere.",
+  "description": "Offline viewing-party mesh chat and free fan picks scored with points.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",

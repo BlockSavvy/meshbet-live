@@ -173,7 +173,7 @@ For issues with:
 - **React Native**: https://reactnative.dev/docs
 - **mesh-kit**: `modules/mesh-kit/README.md`
 - **Bitchat Protocol**: https://github.com/permissionlesstech/bitchat
-- **WalletConnect**: https://docs.walletconnect.com
+- **mesh-kit native module**: `modules/mesh-kit`
 
 ---
 

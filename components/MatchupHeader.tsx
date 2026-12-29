@@ -3,27 +3,27 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/constants/Colors";
 import { TeamBadge, SportPill, resolveTeamBadge } from "@/components/TeamBadge";
-import { OddsPill } from "@/components/OddsPill";
 import { LivePulse } from "@/components/LivePulse";
+import { PickSplitBar } from "@/components/PickSplit";
 import { formatEventStart } from "@/lib/eventTime";
-import { oddsForTeam } from "@/lib/eventOdds";
+import { formatEventStatus } from "@/lib/eventStatus";
 import { withAlpha } from "@/lib/color";
 import type { SportEvent } from "@/lib/services/sportsData";
+import type { PickSplit } from "@/lib/protocol/pickProtocol";
 
 interface MatchupHeaderProps {
   event: SportEvent | null;
   peerCount: number;
-  poolLabel: string;
+  pickCount: number;
+  split: PickSplit[];
 }
 
-export function MatchupHeader({ event, peerCount, poolLabel }: MatchupHeaderProps) {
+export function MatchupHeader({ event, peerCount, pickCount, split }: MatchupHeaderProps) {
   const away = event?.awayTeam ?? "Away";
   const home = event?.homeTeam ?? "Home";
   const awayBadge = resolveTeamBadge(away, event?.sport);
   const homeBadge = resolveTeamBadge(home, event?.sport);
   const start = event ? formatEventStart(event.commenceTime) : null;
-  const awayOdds = event ? oddsForTeam(event, away) : null;
-  const homeOdds = event ? oddsForTeam(event, home) : null;
 
   return (
     <View
@@ -51,7 +51,7 @@ export function MatchupHeader({ event, peerCount, poolLabel }: MatchupHeaderProp
               <Text style={{ color: Colors.yellow, fontSize: 10, fontWeight: "700" }}>SAMPLE</Text>
             ) : null}
           </View>
-          {start ? (
+          {start && event ? (
             <View
               style={{
                 flexDirection: "row",
@@ -71,7 +71,7 @@ export function MatchupHeader({ event, peerCount, poolLabel }: MatchupHeaderProp
                   fontWeight: "700",
                 }}
               >
-                {start.label}
+                {formatEventStatus(event)}
               </Text>
             </View>
           ) : null}
@@ -91,7 +91,9 @@ export function MatchupHeader({ event, peerCount, poolLabel }: MatchupHeaderProp
             >
               {away}
             </Text>
-            {awayOdds !== null ? <OddsPill price={awayOdds} /> : null}
+            {event?.awayScore != null ? (
+              <Text style={{ color: Colors.primary, fontSize: 22, fontWeight: "800" }}>{event.awayScore}</Text>
+            ) : null}
           </View>
 
           <View
@@ -123,7 +125,9 @@ export function MatchupHeader({ event, peerCount, poolLabel }: MatchupHeaderProp
             >
               {home}
             </Text>
-            {homeOdds !== null ? <OddsPill price={homeOdds} /> : null}
+            {event?.homeScore != null ? (
+              <Text style={{ color: Colors.primary, fontSize: 22, fontWeight: "800" }}>{event.homeScore}</Text>
+            ) : null}
           </View>
         </View>
 
@@ -135,8 +139,10 @@ export function MatchupHeader({ event, peerCount, poolLabel }: MatchupHeaderProp
             lineHeight: 17,
           }}
         >
-          Offline Bluetooth mesh room · Chat and play-chip predictions with nearby fans
+          Offline Bluetooth mesh room · Chat and free fan picks with nearby friends
         </Text>
+
+        {split.length > 0 ? <PickSplitBar split={split} compact /> : null}
 
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -147,7 +153,9 @@ export function MatchupHeader({ event, peerCount, poolLabel }: MatchupHeaderProp
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <Ionicons name="flash" size={12} color={Colors.secondary} />
-            <Text style={{ color: Colors.green, fontSize: 12, fontWeight: "800" }}>{poolLabel}</Text>
+            <Text style={{ color: Colors.green, fontSize: 12, fontWeight: "800" }}>
+              {pickCount} fan pick{pickCount === 1 ? "" : "s"}
+            </Text>
           </View>
         </View>
       </LinearGradient>

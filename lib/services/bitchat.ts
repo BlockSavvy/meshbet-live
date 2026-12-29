@@ -10,7 +10,8 @@ import {
 } from '../../modules/mesh-kit';
 import { parseMeshMessage, protocolFamily } from '../protocol/meshMessage';
 import { getMeshNickname } from './identity';
-import { createWalletSigner, createWalletVerifier } from './meshSigner';
+import { createDeviceSigner, createDeviceVerifier } from './meshSigner';
+import { deviceKeyService } from './deviceKey';
 
 export interface BitchatPeer {
   peerID: string;
@@ -67,7 +68,7 @@ class BitchatService {
   private bluetoothStatus: MeshBluetoothStatus = 'unknown';
   public localPeerId: string = `peer_${Math.random().toString(36).substr(2, 8)}`;
 
-  registerProtocolHandler(family: 'bet' | 'stream' | string, handler: ProtocolHandler): () => void {
+  registerProtocolHandler(family: 'pick' | string, handler: ProtocolHandler): () => void {
     const handlers = this.protocolHandlers.get(family) ?? new Set<ProtocolHandler>();
     handlers.add(handler);
     this.protocolHandlers.set(family, handlers);
@@ -76,14 +77,9 @@ class BitchatService {
     };
   }
 
-  registerStreamHandler(handler: (data: string) => void): () => void {
+  registerPickHandler(handler: (data: string) => void): () => void {
     const wrapped: ProtocolHandler = (data) => handler(data);
-    return this.registerProtocolHandler('stream', wrapped);
-  }
-
-  registerBetHandler(handler: (data: string) => void): () => void {
-    const wrapped: ProtocolHandler = (data) => handler(data);
-    return this.registerProtocolHandler('bet', wrapped);
+    return this.registerProtocolHandler('pick', wrapped);
   }
 
   private dispatchProtocol(family: string, content: string, message: BitchatMessage): boolean {
@@ -116,13 +112,11 @@ class BitchatService {
   private processMessage(msg: BitchatMessage): void {
     const envelope = parseEnvelope(msg.content);
     if (envelope) {
-      const family = envelope.topic.startsWith('BET_')
-        ? 'bet'
-        : envelope.topic.startsWith('STREAM_')
-          ? 'stream'
-          : envelope.topic === 'CHAT'
-            ? 'chat'
-            : protocolFamily(envelope.topic);
+      const family = envelope.topic.startsWith('PICK_')
+        ? 'pick'
+        : envelope.topic === 'CHAT'
+          ? 'chat'
+          : protocolFamily(envelope.topic);
       const payload =
         envelope.topic === 'CHAT' && typeof envelope.payload === 'object' && envelope.payload && 'text' in (envelope.payload as any)
           ? String((envelope.payload as { text: string }).text)
@@ -156,6 +150,7 @@ class BitchatService {
 
   async startServices(nickname?: string): Promise<boolean> {
     this.nickname = nickname || (await getMeshNickname());
+    await deviceKeyService.ensureKey();
 
     if (this.isRunning) {
       return true;
@@ -166,8 +161,8 @@ class BitchatService {
       this.session = new MeshSession({
         app: MESH_APP_ID,
         transport,
-        signer: createWalletSigner(),
-        verifier: createWalletVerifier(),
+        signer: createDeviceSigner(),
+        verifier: createDeviceVerifier(),
         requireSignatures: false,
       });
 

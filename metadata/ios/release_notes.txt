@@ -1,9 +1,9 @@
-Welcome to MeshBet Live 1.0.
+MeshBet Live now uses free fan picks scored with points, streaks, and a nearby leaderboard.
 
 • Bluetooth mesh chat and nearby peer discovery
 • Event rooms for viewing parties
-• Play-chip predictions with signed create, accept, and two-party settlement
-• Local signing wallet with recovery phrase backup and Emergency Wipe
+• Free pick'em predictions with signed picks and confirmed results
+• Local device key for message authenticity
 • Mute, block, and report controls for mesh chat
 
-Play chips have no cash value. No real-money wagering, escrow, or video streaming in this version.
+No currency of any kind. No real or simulated gambling, and no video streaming in this version.

@@ -2,10 +2,9 @@ import { View, Text, Pressable } from "react-native";
 import { router } from "expo-router";
 import { Colors } from "@/constants/Colors";
 import { TeamBadge, SportPill } from "@/components/TeamBadge";
-import { OddsPill } from "@/components/OddsPill";
 import { LivePulse } from "@/components/LivePulse";
 import { formatEventStart } from "@/lib/eventTime";
-import { oddsForTeam } from "@/lib/eventOdds";
+import { formatEventStatus } from "@/lib/eventStatus";
 import type { SportEvent } from "@/lib/services/sportsData";
 
 interface EventMatchCardProps {
@@ -17,11 +16,12 @@ interface EventMatchCardProps {
 function TeamRow({
   event,
   team,
+  score,
 }: {
   event: SportEvent;
   team: string;
+  score?: number | null;
 }) {
-  const price = oddsForTeam(event, team);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       <TeamBadge name={team} sport={event.sport} size={34} />
@@ -37,7 +37,11 @@ function TeamRow({
       >
         {team}
       </Text>
-      {price !== null ? <OddsPill price={price} compact /> : null}
+      {score != null ? (
+        <Text style={{ color: Colors.primary, fontSize: 16, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+          {score}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -85,20 +89,20 @@ export function EventMatchCard({ event, compact = false, showActions = true }: E
               fontWeight: "700",
             }}
           >
-            {start.label}
+            {formatEventStatus(event)}
           </Text>
         </View>
       </View>
 
       <View style={{ gap: 10 }}>
-        <TeamRow event={event} team={event.awayTeam} />
-        <TeamRow event={event} team={event.homeTeam} />
+        <TeamRow event={event} team={event.awayTeam} score={event.awayScore} />
+        <TeamRow event={event} team={event.homeTeam} score={event.homeScore} />
       </View>
 
       {showActions ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Pressable
-            onPress={() => router.push({ pathname: "/create-bet", params: { eventId: event.id } })}
+            onPress={() => router.push({ pathname: "/create-pick", params: { eventId: event.id } })}
             style={{
               flex: 1,
               paddingVertical: 8,
@@ -107,7 +111,7 @@ export function EventMatchCard({ event, compact = false, showActions = true }: E
               backgroundColor: `${Colors.primary}20`,
             }}
           >
-            <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: "800" }}>CREATE BET</Text>
+            <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: "800" }}>MAKE PICK</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push(`/event/${event.id}`)}
