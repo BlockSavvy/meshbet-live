@@ -129,7 +129,7 @@ export function WebHero() {
             }}
           >
             Host offline viewing parties at bars, watch parties, or anywhere.
-            Mesh chat and play-chip predictions over Bluetooth. No cash-out.
+            Mesh chat and free fan picks over Bluetooth. Points and streaks only.
           </Text>
 
           <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
@@ -157,7 +157,7 @@ export function WebHero() {
             </Pressable>
 
             <Pressable
-              onPress={() => router.push('/create-bet')}
+              onPress={() => router.push('/create-pick')}
               style={({ hovered }: any) => ({
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -172,7 +172,7 @@ export function WebHero() {
             >
               <Ionicons name="add-circle-outline" size={20} color={Colors.foreground} />
               <Text style={{ fontSize: 16, fontWeight: '500', color: Colors.foreground }}>
-                Create a Bet
+                Make a Pick
               </Text>
             </Pressable>
           </View>
@@ -180,10 +180,10 @@ export function WebHero() {
           <View style={{ flexDirection: 'row', gap: 24, marginTop: 40, flexWrap: 'wrap' }}>
             <View>
               <Text style={{ fontSize: 28, fontWeight: 'bold', color: Colors.green }}>
-                0.75%
+                Free
               </Text>
               <Text style={{ fontSize: 12, color: Colors.mutedForeground }}>
-                Ultra-Low Fees
+                Fan Picks
               </Text>
             </View>
             <View>

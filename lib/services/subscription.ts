@@ -168,7 +168,7 @@ class SubscriptionService {
     }
 
     if (!this.purchasesSDK) {
-      return { success: false, error: 'MeshBet Live v1.0 is free. Play chips have no cash value.' };
+      return { success: false, error: 'MeshBet Live is free. Predictions are scored with points only.' };
     }
 
     try {
@@ -321,12 +321,12 @@ class SubscriptionService {
       },
       { 
         title: 'Advanced Stats', 
-        description: 'Detailed betting analytics and insights',
+        description: 'Detailed pick and streak insights',
         icon: 'stats-chart'
       },
       { 
         title: 'Custom Rooms', 
-        description: 'Create branded betting rooms for your crew',
+        description: 'Create branded rooms for your crew',
         icon: 'people'
       },
       { 
@@ -336,12 +336,12 @@ class SubscriptionService {
       },
       { 
         title: 'Exclusive Props', 
-        description: 'Access to special proposition bets',
+        description: 'Access to extra challenge prompts',
         icon: 'trophy'
       },
       { 
         title: 'Venue Mode', 
-        description: 'Host official betting events at bars',
+        description: 'Host official viewing-party rooms at bars',
         icon: 'storefront'
       },
     ];

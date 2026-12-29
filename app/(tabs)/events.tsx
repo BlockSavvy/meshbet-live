@@ -55,7 +55,7 @@ export default function EventsScreen() {
       {sportsDataService.usingSampleData() && (
         <View className="mx-4 mb-2 p-3 rounded-xl" style={{ backgroundColor: `${Colors.yellow}15` }}>
           <Text className="text-xs text-center" style={{ color: Colors.yellow }}>
-            Showing sample events. Live odds appear when EXPO_PUBLIC_ODDS_API_KEY is set.
+            Showing sample events. Live schedules appear when EXPO_PUBLIC_ODDS_API_KEY is set.
           </Text>
         </View>
       )}
@@ -67,8 +67,8 @@ export default function EventsScreen() {
           </Text>
           <Text style={{ fontSize: 16, color: Colors.mutedForeground }}>
             {sportsDataService.usingSampleData()
-              ? 'Sample events — live odds appear when an Odds API key is configured'
-              : 'Real-time odds from major sportsbooks'}
+              ? 'Sample events — live schedules appear when an event API key is configured'
+              : 'Live schedules, scores, and event rooms'}
           </Text>
         </View>
       )}

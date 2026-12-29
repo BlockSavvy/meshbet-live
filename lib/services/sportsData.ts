@@ -1,12 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { formatAmericanOdds } from '../odds';
 import { formatEventStart } from '../eventTime';
 import { normalizeSportLabel } from '../sportLabels';
 
 const ODDS_API_BASE = 'https://api.the-odds-api.com/v4';
 const CACHE_KEY = 'meshbet_sports_cache';
 const CACHE_DURATION = 5 * 60 * 1000;
-const ODDS_QUERY = 'regions=us&markets=h2h&oddsFormat=american';
 
 export interface SportEvent {
   id: string;
@@ -15,24 +13,10 @@ export interface SportEvent {
   homeTeam: string;
   awayTeam: string;
   commenceTime: string;
-  bookmakers?: Bookmaker[];
+  homeScore?: number | null;
+  awayScore?: number | null;
+  completed?: boolean;
   isSample?: boolean;
-}
-
-export interface Bookmaker {
-  key: string;
-  title: string;
-  markets: Market[];
-}
-
-export interface Market {
-  key: string;
-  outcomes: Outcome[];
-}
-
-export interface Outcome {
-  name: string;
-  price: number;
 }
 
 export interface CachedData {
@@ -74,7 +58,7 @@ class SportsDataService {
   async getUpcomingEvents(sport: string = 'upcoming'): Promise<SportEvent[]> {
     const cacheKey = `events_${sport}`;
     const cached = this.cache.get(cacheKey);
-    
+
     if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
       return cached.events;
     }
@@ -90,57 +74,40 @@ class SportsDataService {
 
     try {
       let allEvents: SportEvent[] = [];
-      
+
       if (sport === 'upcoming') {
         const sportPromises = this.SUPPORTED_SPORTS.map(async (sportKey) => {
           try {
-            const response = await fetch(
-              `${ODDS_API_BASE}/sports/${sportKey}/odds/?apiKey=${this.apiKey}&${ODDS_QUERY}`
-            );
-            if (response.ok) {
-              return await response.json();
-            }
-            return [];
+            const [eventsResponse, scoresResponse] = await Promise.all([
+              fetch(`${ODDS_API_BASE}/sports/${sportKey}/events?apiKey=${this.apiKey}`),
+              fetch(`${ODDS_API_BASE}/sports/${sportKey}/scores/?apiKey=${this.apiKey}&daysFrom=1`),
+            ]);
+            const events = eventsResponse.ok ? await eventsResponse.json() : [];
+            const scores = scoresResponse.ok ? await scoresResponse.json() : [];
+            return this.mergeScores(events, scores);
           } catch {
             return [];
           }
         });
-        
+
         const results = await Promise.all(sportPromises);
-        const flatResults = results.flat();
-        
-        allEvents = flatResults.map((event: any) => ({
-          id: event.id,
-          sport: event.sport_key,
-          sportTitle: normalizeSportLabel(event.sport_key, event.sport_title),
-          homeTeam: event.home_team,
-          awayTeam: event.away_team,
-          commenceTime: event.commence_time,
-          bookmakers: event.bookmakers,
-        }));
-        
-        allEvents.sort((a, b) => 
-          new Date(a.commenceTime).getTime() - new Date(b.commenceTime).getTime()
+        allEvents = results.flat();
+        allEvents.sort(
+          (a, b) => new Date(a.commenceTime).getTime() - new Date(b.commenceTime).getTime()
         );
       } else {
-        const response = await fetch(
-          `${ODDS_API_BASE}/sports/${sport}/odds/?apiKey=${this.apiKey}&${ODDS_QUERY}`
-        );
+        const [eventsResponse, scoresResponse] = await Promise.all([
+          fetch(`${ODDS_API_BASE}/sports/${sport}/events?apiKey=${this.apiKey}`),
+          fetch(`${ODDS_API_BASE}/sports/${sport}/scores/?apiKey=${this.apiKey}&daysFrom=1`),
+        ]);
 
-        if (!response.ok) {
-          throw new Error(`API error: ${response.status}`);
+        if (!eventsResponse.ok) {
+          throw new Error(`API error: ${eventsResponse.status}`);
         }
 
-        const data = await response.json();
-        allEvents = data.map((event: any) => ({
-          id: event.id,
-          sport: event.sport_key,
-          sportTitle: normalizeSportLabel(event.sport_key, event.sport_title),
-          homeTeam: event.home_team,
-          awayTeam: event.away_team,
-          commenceTime: event.commence_time,
-          bookmakers: event.bookmakers,
-        }));
+        const events = await eventsResponse.json();
+        const scores = scoresResponse.ok ? await scoresResponse.json() : [];
+        allEvents = this.mergeScores(events, scores);
       }
 
       console.log(`[SportsData] Fetched ${allEvents.length} events`);
@@ -150,48 +117,13 @@ class SportsDataService {
       return allEvents.length > 0 ? allEvents : this.getMockEvents();
     } catch (error) {
       console.error('[SportsData] Failed to fetch events:', error);
-      
+
       const storedCache = await this.loadCache();
       if (storedCache[cacheKey]) {
         return storedCache[cacheKey].events;
       }
-      
+
       return this.getMockEvents();
-    }
-  }
-
-  async getEventOdds(eventId: string, sport: string): Promise<SportEvent | null> {
-    if (!this.apiKey) {
-      this.loadApiKeyFromEnv();
-    }
-
-    if (!this.apiKey) {
-      console.log('[SportsData] No API key, returning sample odds');
-      return this.getMockEventWithOdds(eventId);
-    }
-
-    try {
-      const response = await fetch(
-        `${ODDS_API_BASE}/sports/${sport}/events/${eventId}/odds?apiKey=${this.apiKey}&regions=us&markets=h2h,spreads,totals&oddsFormat=american`
-      );
-
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-      }
-
-      const data = await response.json();
-      return {
-        id: data.id,
-        sport: data.sport_key,
-        sportTitle: normalizeSportLabel(data.sport_key, data.sport_title),
-        homeTeam: data.home_team,
-        awayTeam: data.away_team,
-        commenceTime: data.commence_time,
-        bookmakers: data.bookmakers,
-      };
-    } catch (error) {
-      console.error('[SportsData] Failed to fetch odds:', error);
-      return this.getMockEventWithOdds(eventId);
     }
   }
 
@@ -208,9 +140,7 @@ class SportsDataService {
     }
 
     try {
-      const response = await fetch(
-        `${ODDS_API_BASE}/sports/?apiKey=${this.apiKey}`
-      );
+      const response = await fetch(`${ODDS_API_BASE}/sports/?apiKey=${this.apiKey}`);
 
       if (!response.ok) {
         throw new Error(`API error: ${response.status}`);
@@ -228,6 +158,38 @@ class SportsDataService {
     }
   }
 
+  private mergeScores(events: any[], scores: any[]): SportEvent[] {
+    const scoreById = new Map<string, any>();
+    for (const item of scores || []) {
+      if (item?.id) scoreById.set(item.id, item);
+    }
+
+    return (events || []).map((event: any) => {
+      const score = scoreById.get(event.id);
+      const homeScore = this.readScore(score, event.home_team);
+      const awayScore = this.readScore(score, event.away_team);
+      return {
+        id: event.id,
+        sport: event.sport_key,
+        sportTitle: normalizeSportLabel(event.sport_key, event.sport_title),
+        homeTeam: event.home_team,
+        awayTeam: event.away_team,
+        commenceTime: event.commence_time,
+        homeScore,
+        awayScore,
+        completed: !!score?.completed,
+      };
+    });
+  }
+
+  private readScore(scoreEvent: any, teamName: string): number | null {
+    if (!scoreEvent?.scores || !Array.isArray(scoreEvent.scores)) return null;
+    const match = scoreEvent.scores.find((item: any) => item.name === teamName);
+    if (!match || match.score == null) return null;
+    const value = Number(match.score);
+    return Number.isFinite(value) ? value : null;
+  }
+
   private getMockEvents(): SportEvent[] {
     const now = new Date();
     return [
@@ -239,21 +201,6 @@ class SportsDataService {
         awayTeam: 'Stipe Miocic',
         commenceTime: new Date(now.getTime() + 18 * 60 * 1000).toISOString(),
         isSample: true,
-        bookmakers: [
-          {
-            key: 'draftkings',
-            title: 'DraftKings',
-            markets: [
-              {
-                key: 'h2h',
-                outcomes: [
-                  { name: 'Jon Jones', price: -280 },
-                  { name: 'Stipe Miocic', price: +230 },
-                ],
-              },
-            ],
-          },
-        ],
       },
       {
         id: 'mock_nfl_001',
@@ -263,21 +210,6 @@ class SportsDataService {
         awayTeam: 'Buffalo Bills',
         commenceTime: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
         isSample: true,
-        bookmakers: [
-          {
-            key: 'fanduel',
-            title: 'FanDuel',
-            markets: [
-              {
-                key: 'h2h',
-                outcomes: [
-                  { name: 'Kansas City Chiefs', price: -145 },
-                  { name: 'Buffalo Bills', price: +125 },
-                ],
-              },
-            ],
-          },
-        ],
       },
       {
         id: 'mock_nba_001',
@@ -287,21 +219,6 @@ class SportsDataService {
         awayTeam: 'Boston Celtics',
         commenceTime: new Date(now.getTime() + 90 * 60 * 1000).toISOString(),
         isSample: true,
-        bookmakers: [
-          {
-            key: 'betmgm',
-            title: 'BetMGM',
-            markets: [
-              {
-                key: 'h2h',
-                outcomes: [
-                  { name: 'Los Angeles Lakers', price: +110 },
-                  { name: 'Boston Celtics', price: -130 },
-                ],
-              },
-            ],
-          },
-        ],
       },
       {
         id: 'mock_mlb_001',
@@ -310,22 +227,9 @@ class SportsDataService {
         homeTeam: 'Los Angeles Dodgers',
         awayTeam: 'New York Yankees',
         commenceTime: new Date(now.getTime() - 25 * 60 * 1000).toISOString(),
+        homeScore: 3,
+        awayScore: 2,
         isSample: true,
-        bookmakers: [
-          {
-            key: 'betmgm',
-            title: 'BetMGM',
-            markets: [
-              {
-                key: 'h2h',
-                outcomes: [
-                  { name: 'Los Angeles Dodgers', price: -150 },
-                  { name: 'New York Yankees', price: +130 },
-                ],
-              },
-            ],
-          },
-        ],
       },
       {
         id: 'mock_nhl_001',
@@ -335,28 +239,8 @@ class SportsDataService {
         awayTeam: 'Philadelphia Flyers',
         commenceTime: new Date(now.getTime() + 5 * 60 * 60 * 1000).toISOString(),
         isSample: true,
-        bookmakers: [
-          {
-            key: 'draftkings',
-            title: 'DraftKings',
-            markets: [
-              {
-                key: 'h2h',
-                outcomes: [
-                  { name: 'Chicago Blackhawks', price: +115 },
-                  { name: 'Philadelphia Flyers', price: -135 },
-                ],
-              },
-            ],
-          },
-        ],
       },
     ];
-  }
-
-  private getMockEventWithOdds(eventId: string): SportEvent {
-    const events = this.getMockEvents();
-    return events.find(e => e.id === eventId) || events[0];
   }
 
   private async persistCache(): Promise<void> {
@@ -381,10 +265,6 @@ class SportsDataService {
       console.error('[SportsData] Failed to load cache:', error);
     }
     return {};
-  }
-
-  formatOdds(price: number): string {
-    return formatAmericanOdds(price);
   }
 
   formatTime(isoString: string): string {

@@ -9,7 +9,7 @@
     "web": "expo start --web --port 5000",
     "dev": "EXPO_USE_FAST_RESOLVER=1 expo start --web --port 5000 --host tunnel",
     "lint": "eslint .",
-    "test": "tsx --test tests/protocol.test.ts tests/mesh-kit.test.ts tests/meshbet-mesh.test.ts tests/app-store-polish.test.ts tests/ios-bluetooth-crash.test.ts tests/peer-scan.test.ts tests/odds-format.test.ts tests/team-badges.test.ts tests/sport-labels.test.ts",
+    "test": "tsx --test tests/protocol.test.ts tests/mesh-kit.test.ts tests/meshbet-mesh.test.ts tests/app-store-polish.test.ts tests/ios-bluetooth-crash.test.ts tests/peer-scan.test.ts tests/picks.test.ts tests/team-badges.test.ts tests/sport-labels.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -23,9 +23,6 @@
     "@react-native-community/netinfo": "11.4.1",
     "@react-native-community/slider": "5.0.1",
     "@react-navigation/native": "^7.0.0",
-    "@walletconnect/modal-react-native": "^1.0.0",
-    "bip39": "^3.1.0",
-    "ethers": "^6.16.0",
     "expo": "^54.0.0",
     "expo-av": "~16.0.8",
     "expo-blur": "~15.0.8",

@@ -9,17 +9,15 @@ import { Header } from "@/components/layout/Header";
 import { LocalAvatar } from "@/components/LocalAvatar";
 import { ProBadge } from "@/components/ProBadge";
 import { Colors } from "@/constants/Colors";
-import { bettingService } from "@/lib/services/betting";
-import { walletService } from "@/lib/services/wallet";
+import { picksService } from "@/lib/services/picks";
 import { bitchatService } from "@/lib/services/bitchat";
 import { subscriptionService } from "@/lib/services/subscription";
 
 export default function ProfileScreen() {
   const [username, setUsername] = useState("Anonymous");
-  const [walletAddress, setWalletAddress] = useState("");
   const [meshEnabled, setMeshEnabled] = useState(false);
   const [meshPeerCount, setMeshPeerCount] = useState(0);
-  const [stats, setStats] = useState({ totalBets: 0, wins: 0, losses: 0, winRate: 0, totalWon: 0 });
+  const [stats, setStats] = useState({ points: 0, streak: 0, picks: 0, correct: 0 });
   const [refreshing, setRefreshing] = useState(false);
   const [isPro, setIsPro] = useState(false);
 
@@ -31,16 +29,11 @@ export default function ProfileScreen() {
       if (storedUsername) setUsername(storedUsername);
       if (storedMesh === "true") setMeshEnabled(true);
 
-      const wallet = await walletService.loadExistingWallet();
-      if (wallet) setWalletAddress(wallet.address);
-
       const peers = await bitchatService.getConnectedPeers();
       setMeshPeerCount(peers.length);
 
-      await bettingService.initialize();
-      const bettingStats = bettingService.getStats();
-      setStats(bettingStats);
-
+      await picksService.initialize();
+      setStats(picksService.getMyStats());
       setIsPro(subscriptionService.isPro());
     } catch (error) {
       console.log("Error loading user data");
@@ -51,21 +44,21 @@ export default function ProfileScreen() {
     loadUserData();
 
     const unsubPeer = bitchatService.onPeerConnected(() => {
-      bitchatService.getConnectedPeers().then(peers => setMeshPeerCount(peers.length));
+      bitchatService.getConnectedPeers().then((peers) => setMeshPeerCount(peers.length));
     });
 
     const unsubDisconnect = bitchatService.onPeerDisconnected(() => {
-      bitchatService.getConnectedPeers().then(peers => setMeshPeerCount(peers.length));
+      bitchatService.getConnectedPeers().then((peers) => setMeshPeerCount(peers.length));
     });
 
-    const unsubBet = bettingService.onBetUpdate(() => {
-      setStats(bettingService.getStats());
+    const unsubPicks = picksService.onUpdate(() => {
+      setStats(picksService.getMyStats());
     });
 
     return () => {
       unsubPeer();
       unsubDisconnect();
-      unsubBet();
+      unsubPicks();
     };
   }, [loadUserData]);
 
@@ -75,35 +68,21 @@ export default function ProfileScreen() {
     setRefreshing(false);
   }, [loadUserData]);
 
-  const truncateAddress = (address: string) => {
-    if (!address) return "Not connected";
-    return `${address.slice(0, 6)}...${address.slice(-4)}`;
-  };
-
-  const formatCurrency = (amount: number) => {
-    if (amount === 0) return "0";
-    return amount.toFixed(0);
-  };
-
   const displayStats = [
-    { label: "Total Bets", value: stats.totalBets.toString(), icon: "dice" },
-    { label: "Win Rate", value: stats.winRate > 0 ? `${stats.winRate.toFixed(0)}%` : "—", icon: "trending-up" },
-    { label: "Total Won", value: stats.totalWon > 0 ? `${formatCurrency(stats.totalWon)}` : "—", icon: "trophy" },
+    { label: "Points", value: stats.points.toString(), icon: "trophy" },
+    { label: "Streak", value: stats.streak.toString(), icon: "flame" },
+    { label: "Correct", value: stats.picks > 0 ? `${stats.correct}/${stats.picks}` : "—", icon: "checkmark-circle" },
   ];
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
       <Header title="PROFILE" />
 
-      <ScrollView 
-        className="flex-1 px-4" 
+      <ScrollView
+        className="flex-1 px-4"
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.primary}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />
         }
       >
         <View className="items-center py-6">
@@ -133,60 +112,47 @@ export default function ProfileScreen() {
             <Text className="text-2xl font-bold text-white">{username}</Text>
             {isPro && <ProBadge size="medium" />}
           </View>
-          <View
-            className="px-3 py-1 rounded-full mt-2 flex-row items-center gap-1"
-            style={{
-              backgroundColor: `${Colors.primary}15`,
-              borderWidth: 1,
-              borderColor: `${Colors.primary}30`,
-            }}
-          >
-            <Ionicons name="wallet-outline" size={12} color={Colors.primary} />
-            <Text className="text-xs font-mono" style={{ color: Colors.primary }}>
-              {truncateAddress(walletAddress)}
-            </Text>
-          </View>
 
           <View
             className="flex-row items-center gap-2 mt-3 px-3 py-1.5 rounded-full"
             style={{
-              backgroundColor: meshPeerCount > 0 
-                ? `${Colors.green}15` 
-                : meshEnabled 
-                  ? `${Colors.yellow}15` 
+              backgroundColor: meshPeerCount > 0
+                ? `${Colors.green}15`
+                : meshEnabled
+                  ? `${Colors.yellow}15`
                   : `${Colors.mutedForeground}15`,
               borderWidth: 1,
-              borderColor: meshPeerCount > 0 
-                ? `${Colors.green}30` 
-                : meshEnabled 
-                  ? `${Colors.yellow}30` 
+              borderColor: meshPeerCount > 0
+                ? `${Colors.green}30`
+                : meshEnabled
+                  ? `${Colors.yellow}30`
                   : `${Colors.mutedForeground}30`,
             }}
           >
             <View
               className="w-2 h-2 rounded-full"
-              style={{ 
-                backgroundColor: meshPeerCount > 0 
-                  ? Colors.green 
-                  : meshEnabled 
-                    ? Colors.yellow 
-                    : Colors.mutedForeground 
+              style={{
+                backgroundColor: meshPeerCount > 0
+                  ? Colors.green
+                  : meshEnabled
+                    ? Colors.yellow
+                    : Colors.mutedForeground,
               }}
             />
             <Text
               className="text-xs font-medium"
-              style={{ 
-                color: meshPeerCount > 0 
-                  ? Colors.green 
-                  : meshEnabled 
-                    ? Colors.yellow 
-                    : Colors.mutedForeground 
+              style={{
+                color: meshPeerCount > 0
+                  ? Colors.green
+                  : meshEnabled
+                    ? Colors.yellow
+                    : Colors.mutedForeground,
               }}
             >
-              {meshPeerCount > 0 
-                ? `${meshPeerCount} Peer${meshPeerCount > 1 ? 's' : ''} Connected` 
-                : meshEnabled 
-                  ? "Mesh Enabled" 
+              {meshPeerCount > 0
+                ? `${meshPeerCount} Peer${meshPeerCount > 1 ? "s" : ""} Connected`
+                : meshEnabled
+                  ? "Mesh Enabled"
                   : "Mesh Offline"}
             </Text>
           </View>
@@ -221,18 +187,18 @@ export default function ProfileScreen() {
           }}
         >
           <Text className="text-sm font-semibold" style={{ color: Colors.primary }}>
-            Viewing-party play chips
+            Free fan picks
           </Text>
           <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
-            MeshBet Live v1.0 is free. Play chips have no cash value and cannot be cashed out.
+            MeshBet Live is free. Picks are scored with points and streaks only.
           </Text>
         </View>
 
         <View className="mb-6">
           {[
-            { icon: "time", label: "Betting History", route: "/(tabs)/wallet" },
+            { icon: "trophy", label: "Picks & Leaderboard", route: "/(tabs)/picks" },
             { icon: "settings", label: "Settings", route: "/settings" },
-            { icon: "shield-checkmark", label: "Security & Backup", route: "/settings" },
+            { icon: "shield-checkmark", label: "Safety", route: "/settings" },
             { icon: "help-circle", label: "Help & Support", route: "/settings" },
           ].map((item, i) => (
             <Pressable
@@ -247,15 +213,9 @@ export default function ProfileScreen() {
               <View className="flex-row items-center gap-3">
                 <View
                   className="w-10 h-10 rounded-full items-center justify-center"
-                  style={{
-                    backgroundColor: "rgba(255,255,255,0.05)",
-                  }}
+                  style={{ backgroundColor: "rgba(255,255,255,0.05)" }}
                 >
-                  <Ionicons
-                    name={item.icon as any}
-                    size={20}
-                    color={Colors.foreground}
-                  />
+                  <Ionicons name={item.icon as any} size={20} color={Colors.foreground} />
                 </View>
                 <Text className="text-base font-medium text-white">{item.label}</Text>
               </View>

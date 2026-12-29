@@ -1,6 +1,6 @@
 # mesh-kit
 
-Reusable Expo module for offline-first Bluetooth mesh apps. `mesh-kit` is app-agnostic: it has no MeshBet imports, screens, or betting rules.
+Reusable Expo module for offline-first Bluetooth mesh apps. `mesh-kit` is app-agnostic: it has no MeshBet imports, screens, or host-app game rules.
 
 It provides:
 
@@ -104,7 +104,7 @@ Signing covers canonical JSON of `{ v, app, topic, id, ts, nonce, sender, payloa
 
 Hooks:
 
-- `MeshSigner` — wallet / Ed25519 / ethers / Secure Enclave adapters live in the host app
+- `MeshSigner` — Ed25519 / secp256k1 / Secure Enclave adapters live in the host app
 - `MeshVerifier` — reject forged senders
 - `ReplayWindow` — default ± clock skew and a 5 minute age window, with seen-id and per-sender nonce caches
 

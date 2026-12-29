@@ -1,187 +1,166 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { Wallet, verifyMessage } from 'ethers';
 import {
   InMemoryMeshBus,
   MeshSession,
   createStaticSigner,
   createStaticVerifier,
 } from '../modules/mesh-kit/src';
-import { reconcileSettlement, signingPayload } from '../lib/protocol/betProtocol';
+import {
+  generateDeviceKeyPair,
+  signWithDeviceKey,
+  verifyDeviceSignature,
+} from '../lib/crypto/deviceKeys';
+import { scoreConfirmedPicks, type EventResult, type FanPick } from '../lib/protocol/pickProtocol';
 
-function walletSigner(wallet: Wallet) {
+function deviceSigner(keys: { secretKeyHex: string; publicKeyHex: string }) {
   return createStaticSigner({
-    identity: wallet.address.toLowerCase(),
-    algorithm: 'eip191',
-    sign: (payload) => wallet.signMessage(payload),
+    identity: keys.publicKeyHex.toLowerCase(),
+    algorithm: 'secp256k1',
+    sign: (payload) => signWithDeviceKey(payload, keys.secretKeyHex),
   });
 }
 
-function walletVerifier() {
+function deviceVerifier() {
   return createStaticVerifier(async (payload, signature, sender) => {
-    try {
-      return verifyMessage(payload, signature).toLowerCase() === sender.toLowerCase();
-    } catch {
-      return false;
-    }
+    return verifyDeviceSignature(payload, signature, sender);
   });
 }
 
-describe('two-peer bet and mutual settlement over mesh-kit', () => {
-  it('creates, accepts, and mutually settles a play-chip bet with signed envelopes', async () => {
-    const creator = Wallet.createRandom();
-    const opponent = Wallet.createRandom();
+describe('two-peer free picks and confirmed results over mesh-kit', () => {
+  it('casts picks and confirms a result with signed envelopes', async () => {
+    const creator = generateDeviceKeyPair();
+    const opponent = generateDeviceKeyPair();
     const bus = new InMemoryMeshBus();
 
     const creatorSession = new MeshSession({
       app: 'meshbet-live',
       transport: bus.createTransport({ peerID: 'peer-creator', nickname: 'Creator' }),
-      signer: walletSigner(creator),
-      verifier: walletVerifier(),
+      signer: deviceSigner(creator),
+      verifier: deviceVerifier(),
       requireSignatures: true,
     });
     const opponentSession = new MeshSession({
       app: 'meshbet-live',
       transport: bus.createTransport({ peerID: 'peer-opponent', nickname: 'Opponent' }),
-      signer: walletSigner(opponent),
-      verifier: walletVerifier(),
+      signer: deviceSigner(opponent),
+      verifier: deviceVerifier(),
       requireSignatures: true,
     });
 
     await creatorSession.start({ nickname: 'Creator' });
     await opponentSession.start({ nickname: 'Opponent' });
 
-    const bets = new Map<string, any>();
-    const confirmations = new Map<string, Set<string>>();
+    const picks: FanPick[] = [];
+    const confirmations = new Set<string>();
+    let result: EventResult | null = null;
 
-    const ingest = (sessionWallet: Wallet) => async ({ envelope }: any) => {
+    const ingest = async ({ envelope }: any) => {
       const body = envelope.payload;
-      if (envelope.topic === 'BET_PROPOSAL') {
-        bets.set(body.betId, { ...body.payload, status: 'open' });
+      if (envelope.topic === 'PICK_CAST') {
+        picks.push(body.payload);
       }
-      if (envelope.topic === 'BET_ACCEPT') {
-        const bet = bets.get(body.betId);
-        if (bet) {
-          bet.status = 'accepted';
-          bet.opponent = body.payload.opponent;
-        }
-      }
-      if (envelope.topic === 'BET_SETTLE_PROPOSE' || envelope.topic === 'BET_SETTLE_CONFIRM') {
-        const set = confirmations.get(body.betId) ?? new Set<string>();
-        set.add(envelope.sender);
-        confirmations.set(body.betId, set);
-        const bet = bets.get(body.betId);
-        if (bet && set.has(creator.address.toLowerCase()) && set.has(opponent.address.toLowerCase())) {
-          const winnerSelection = body.payload.winnerSelection ?? bet.proposedWinner;
-          const result = reconcileSettlement(
-            {
-              creatorWallet: creator.address,
-              opponentWallet: opponent.address,
-              creatorSelection: 'Chiefs',
-              opponentSelection: 'Bills',
-            },
-            winnerSelection,
-            sessionWallet.address
-          );
-          bet.status = 'settled';
-          bet.winnerSelection = winnerSelection;
-          bet.localOutcome = result?.localOutcome;
-        } else if (bet) {
-          bet.status = 'pending';
-          bet.proposedWinner = body.payload.winnerSelection ?? bet.proposedWinner;
-        }
+      if (envelope.topic === 'PICK_RESULT_PROPOSE' || envelope.topic === 'PICK_RESULT_CONFIRM') {
+        confirmations.add(envelope.sender);
+        result = {
+          eventId: 'game_1',
+          eventName: 'Chiefs vs Bills',
+          winnerSelection: body.payload.winnerSelection ?? body.winnerSelection ?? 'Chiefs',
+          proposedBy: envelope.sender,
+          confirmations: Array.from(confirmations),
+          status: confirmations.size >= 2 ? 'confirmed' : 'pending',
+        };
       }
     };
 
-    creatorSession.onTopicPrefix('BET_', ingest(creator));
-    opponentSession.onTopicPrefix('BET_', ingest(opponent));
+    creatorSession.onTopicPrefix('PICK_', ingest);
+    opponentSession.onTopicPrefix('PICK_', ingest);
 
-    const proposal = {
-      type: 'BET_PROPOSAL',
-      betId: 'bet_mesh_1',
+    await creatorSession.publish('PICK_CAST', {
+      type: 'PICK_CAST',
+      pickId: 'pick_mesh_1',
       payload: {
-        id: 'bet_mesh_1',
-        creatorSelection: 'Chiefs',
-        opponentSelection: 'Bills',
-        amount: 25,
+        id: 'pick_mesh_1',
+        eventId: 'game_1',
+        eventName: 'Chiefs vs Bills',
+        sport: 'nfl',
+        identity: creator.publicKeyHex,
+        nickname: 'Creator',
+        peerId: 'peer-creator',
+        selection: 'Chiefs',
+        createdAt: 1,
       },
-    };
-    await creatorSession.publish('BET_PROPOSAL', proposal);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(bets.get('bet_mesh_1')?.status, 'open');
-
-    await opponentSession.publish('BET_ACCEPT', {
-      type: 'BET_ACCEPT',
-      betId: 'bet_mesh_1',
-      payload: { opponent: { walletAddress: opponent.address, selection: 'Bills' } },
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(bets.get('bet_mesh_1')?.status, 'accepted');
+    assert.equal(picks.length >= 1, true);
 
-    await creatorSession.publish('BET_SETTLE_PROPOSE', {
-      type: 'BET_SETTLE_PROPOSE',
-      betId: 'bet_mesh_1',
+    await opponentSession.publish('PICK_CAST', {
+      type: 'PICK_CAST',
+      pickId: 'pick_mesh_2',
+      payload: {
+        id: 'pick_mesh_2',
+        eventId: 'game_1',
+        eventName: 'Chiefs vs Bills',
+        sport: 'nfl',
+        identity: opponent.publicKeyHex,
+        nickname: 'Opponent',
+        peerId: 'peer-opponent',
+        selection: 'Bills',
+        createdAt: 2,
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    await creatorSession.publish('PICK_RESULT_PROPOSE', {
+      type: 'PICK_RESULT_PROPOSE',
+      pickId: 'game_1',
       payload: { winnerSelection: 'Chiefs' },
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(bets.get('bet_mesh_1')?.status, 'pending');
+    assert.equal(result?.status, 'pending');
 
-    await opponentSession.publish('BET_SETTLE_CONFIRM', {
-      type: 'BET_SETTLE_CONFIRM',
-      betId: 'bet_mesh_1',
+    await opponentSession.publish('PICK_RESULT_CONFIRM', {
+      type: 'PICK_RESULT_CONFIRM',
+      pickId: 'game_1',
       payload: { winnerSelection: 'Chiefs' },
     });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(bets.get('bet_mesh_1')?.status, 'settled');
-    assert.equal(bets.get('bet_mesh_1')?.winnerSelection, 'Chiefs');
+    assert.equal(result?.status, 'confirmed');
 
-    const forged = await creatorSession.publish('BET_CANCEL', {
-      type: 'BET_CANCEL',
-      betId: 'bet_mesh_1',
-      payload: {},
-    });
-    forged.sig = '0xdead';
-    const replayGuardFields = signingPayload({
-      type: 'BET_CANCEL',
-      betId: 'bet_mesh_1',
-      timestamp: Date.now(),
-      nonce: 'n',
-      senderWallet: creator.address,
-      payload: {},
-    });
-    assert.equal(typeof replayGuardFields, 'string');
+    const scored = scoreConfirmedPicks(picks, result ? [result] : []);
+    assert.equal(scored.leaderboard[0]?.nickname, 'Creator');
   });
 
-  it('rejects a bet envelope whose signature does not match the sender wallet', async () => {
-    const creator = Wallet.createRandom();
-    const attacker = Wallet.createRandom();
+  it('rejects a pick envelope whose signature does not match the sender key', async () => {
+    const creator = generateDeviceKeyPair();
+    const attacker = generateDeviceKeyPair();
     const bus = new InMemoryMeshBus();
     const honest = new MeshSession({
       app: 'meshbet-live',
       transport: bus.createTransport({ peerID: 'honest', nickname: 'Honest' }),
-      signer: walletSigner(creator),
-      verifier: walletVerifier(),
+      signer: deviceSigner(creator),
+      verifier: deviceVerifier(),
       requireSignatures: true,
     });
     const peer = new MeshSession({
       app: 'meshbet-live',
       transport: bus.createTransport({ peerID: 'peer', nickname: 'Peer' }),
-      signer: walletSigner(attacker),
-      verifier: walletVerifier(),
+      signer: deviceSigner(attacker),
+      verifier: deviceVerifier(),
       requireSignatures: true,
     });
     await honest.start({ nickname: 'Honest' });
     await peer.start({ nickname: 'Peer' });
 
     let received = 0;
-    honest.onTopicPrefix('BET_', () => {
+    honest.onTopicPrefix('PICK_', () => {
       received += 1;
     });
 
-    const envelope = await peer.publish('BET_PROPOSAL', { betId: 'x', type: 'BET_PROPOSAL', payload: {} });
+    const envelope = await peer.publish('PICK_CAST', { pickId: 'x', type: 'PICK_CAST', payload: {} });
     await new Promise((resolve) => setTimeout(resolve, 20));
     received = 0;
-    envelope.sender = creator.address.toLowerCase();
+    envelope.sender = creator.publicKeyHex.toLowerCase();
     envelope.id = `${envelope.id}_forged`;
     envelope.nonce = `${envelope.nonce}_forged`;
     await peer.transport.sendBroadcast(JSON.stringify(envelope));
