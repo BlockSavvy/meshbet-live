@@ -71,6 +71,8 @@ describe('app store review polish', () => {
     const files = [
       'app/event/[id].tsx',
       'app/(tabs)/picks.tsx',
+      'app/(tabs)/games.tsx',
+      'app/game/[id].tsx',
       'app/(tabs)/profile.tsx',
       'app/(tabs)/events.tsx',
       'app/(tabs)/index.tsx',

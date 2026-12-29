@@ -60,6 +60,12 @@ export default function TabLayout() {
           <Tabs.Screen
             name="picks"
             options={{
+              href: null,
+            }}
+          />
+          <Tabs.Screen
+            name="games"
+            options={{
               title: "",
               tabBarIcon: () => (
                 <View
@@ -74,7 +80,7 @@ export default function TabLayout() {
                     borderColor: Colors.background,
                   }}
                 >
-                  <Ionicons name="trophy" size={24} color={Colors.primaryForeground} />
+                  <Ionicons name="game-controller" size={24} color={Colors.primaryForeground} />
                 </View>
               ),
             }}

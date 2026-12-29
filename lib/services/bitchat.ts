@@ -68,7 +68,7 @@ class BitchatService {
   private bluetoothStatus: MeshBluetoothStatus = 'unknown';
   public localPeerId: string = `peer_${Math.random().toString(36).substr(2, 8)}`;
 
-  registerProtocolHandler(family: 'pick' | string, handler: ProtocolHandler): () => void {
+  registerProtocolHandler(family: 'pick' | 'game' | string, handler: ProtocolHandler): () => void {
     const handlers = this.protocolHandlers.get(family) ?? new Set<ProtocolHandler>();
     handlers.add(handler);
     this.protocolHandlers.set(family, handlers);
@@ -114,9 +114,11 @@ class BitchatService {
     if (envelope) {
       const family = envelope.topic.startsWith('PICK_')
         ? 'pick'
-        : envelope.topic === 'CHAT'
-          ? 'chat'
-          : protocolFamily(envelope.topic);
+        : envelope.topic.startsWith('GAME_')
+          ? 'game'
+          : envelope.topic === 'CHAT'
+            ? 'chat'
+            : protocolFamily(envelope.topic);
       const payload =
         envelope.topic === 'CHAT' && typeof envelope.payload === 'object' && envelope.payload && 'text' in (envelope.payload as any)
           ? String((envelope.payload as { text: string }).text)

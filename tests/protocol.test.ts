@@ -24,6 +24,7 @@ describe('mesh message serialization', () => {
     const parsed = parseMeshMessage(raw);
     assert.equal(parsed?.type, 'PICK_CAST');
     assert.equal(protocolFamily('PICK_CAST'), 'pick');
+    assert.equal(protocolFamily('GAME_CHALLENGE'), 'game');
     assert.equal(protocolFamily('CHAT'), 'chat');
     assert.equal(parseMeshMessage('hello mesh'), null);
     assert.equal(parsePickMessage(raw)?.pickId, 'pick_9');
