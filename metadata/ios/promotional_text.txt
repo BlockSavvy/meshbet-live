@@ -1,1 +1,1 @@
-Bluetooth mesh chat and free fan picks for sports viewing parties. Works offline with nearby phones. Points and streaks only.
+Offline viewing party: nearby friends chat over Bluetooth mesh, make free picks on the live game, and send mesh challenges. Points only.

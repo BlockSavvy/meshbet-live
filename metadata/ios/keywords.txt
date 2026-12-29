@@ -1,1 +1,1 @@
-viewing party,mesh,bluetooth,offline,chat,picks,leaderboard,watch party,sports,fight night
+viewing party,mesh,bluetooth,offline,chat,picks,challenge,watch party,sports,leaderboard

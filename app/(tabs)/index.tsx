@@ -26,7 +26,13 @@ export default function HomeScreen() {
     setMeshPeers(peers);
 
     const events = await sportsDataService.getUpcomingEvents("upcoming");
-    setLiveEvents(events.slice(0, 5));
+    const ranked = [...events].sort((a, b) => {
+      const aLive = new Date(a.commenceTime).getTime() <= Date.now() ? 0 : 1;
+      const bLive = new Date(b.commenceTime).getTime() <= Date.now() ? 0 : 1;
+      if (aLive !== bLive) return aLive - bLive;
+      return new Date(a.commenceTime).getTime() - new Date(b.commenceTime).getTime();
+    });
+    setLiveEvents(ranked.slice(0, 6));
   }, []);
 
   useEffect(() => {
@@ -107,7 +113,72 @@ export default function HomeScreen() {
           <View className="mb-6">
             <View className="flex-row justify-between items-center mb-3">
               <Text className="text-xs font-bold uppercase tracking-widest" style={{ color: Colors.mutedForeground }}>
-                Mesh Network
+                {liveEvents.some((event) => new Date(event.commenceTime).getTime() <= Date.now())
+                  ? "Live now"
+                  : liveEvents.some((event) => event.isSample)
+                    ? "Sample Events"
+                    : "Upcoming Events"}
+              </Text>
+              <Pressable onPress={() => router.push("/(tabs)/events")}>
+                <Text className="text-xs" style={{ color: Colors.primary }}>
+                  See All →
+                </Text>
+              </Pressable>
+            </View>
+
+            {visibleEvents.map((event) => (
+              <View key={event.id} className="mb-3">
+                <EventMatchCard event={event} />
+              </View>
+            ))}
+
+            {visibleEvents.length === 0 && (
+              <View className="rounded-xl p-6 items-center" style={{ backgroundColor: Colors.card }}>
+                <Ionicons name="calendar-outline" size={32} color={Colors.mutedForeground} />
+                <Text className="text-sm mt-2" style={{ color: Colors.mutedForeground }}>
+                  No upcoming events
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {myPicks.length > 0 && (
+            <View className="mb-6">
+              <View className="flex-row justify-between items-center mb-3">
+                <Text className="text-xs font-bold uppercase tracking-widest" style={{ color: Colors.mutedForeground }}>
+                  Your Picks ({myPicks.length})
+                </Text>
+                <Pressable onPress={() => router.push("/(tabs)/picks")}>
+                  <Text className="text-xs" style={{ color: Colors.primary }}>
+                    Leaderboard →
+                  </Text>
+                </Pressable>
+              </View>
+
+              {myPicks.slice(0, 3).map((pick) => (
+                <Pressable
+                  key={pick.id}
+                  onPress={() => router.push(`/event/${pick.eventId}`)}
+                  className="rounded-xl p-4 mb-3"
+                  style={{
+                    backgroundColor: Colors.card,
+                    borderWidth: 1,
+                    borderColor: `${Colors.secondary}30`,
+                  }}
+                >
+                  <Text className="text-sm font-bold text-white">{pick.eventName}</Text>
+                  <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
+                    You picked {pick.selection}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          <View className="mb-6">
+            <View className="flex-row justify-between items-center mb-3">
+              <Text className="text-xs font-bold uppercase tracking-widest" style={{ color: Colors.mutedForeground }}>
+                Nearby friends
               </Text>
               <Pressable onPress={() => router.push("/(tabs)/mesh")}>
                 <Text className="text-xs" style={{ color: Colors.primary }}>
@@ -174,66 +245,11 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
 
-          {myPicks.length > 0 && (
-            <View className="mb-6">
-              <View className="flex-row justify-between items-center mb-3">
-                <Text className="text-xs font-bold uppercase tracking-widest" style={{ color: Colors.mutedForeground }}>
-                  Your Picks ({myPicks.length})
-                </Text>
-                <Pressable onPress={() => router.push("/(tabs)/picks")}>
-                  <Text className="text-xs" style={{ color: Colors.primary }}>
-                    Leaderboard →
-                  </Text>
-                </Pressable>
-              </View>
-
-              {myPicks.slice(0, 3).map((pick) => (
-                <Pressable
-                  key={pick.id}
-                  onPress={() => router.push(`/event/${pick.eventId}`)}
-                  className="rounded-xl p-4 mb-3"
-                  style={{
-                    backgroundColor: Colors.card,
-                    borderWidth: 1,
-                    borderColor: `${Colors.secondary}30`,
-                  }}
-                >
-                  <Text className="text-sm font-bold text-white">{pick.eventName}</Text>
-                  <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
-                    You picked {pick.selection}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-
-          <View className="mb-6">
-            <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-xs font-bold uppercase tracking-widest" style={{ color: Colors.mutedForeground }}>
-                {liveEvents.some((event) => event.isSample) ? "Sample Events" : "Upcoming Events"}
-              </Text>
-              <Pressable onPress={() => router.push("/(tabs)/events")}>
-                <Text className="text-xs" style={{ color: Colors.primary }}>
-                  See All →
-                </Text>
-              </Pressable>
-            </View>
-
-            {visibleEvents.map((event) => (
-              <View key={event.id} className="mb-3">
-                <EventMatchCard event={event} compact />
-              </View>
-            ))}
-
-            {visibleEvents.length === 0 && (
-              <View className="rounded-xl p-6 items-center" style={{ backgroundColor: Colors.card }}>
-                <Ionicons name="calendar-outline" size={32} color={Colors.mutedForeground} />
-                <Text className="text-sm mt-2" style={{ color: Colors.mutedForeground }}>
-                  No upcoming events
-                </Text>
-              </View>
-            )}
-          </View>
+          <Pressable onPress={() => router.push("/(tabs)/games")} className="mb-4">
+            <Text className="text-xs" style={{ color: Colors.mutedForeground }}>
+              Between plays: trivia, side games, and chess →
+            </Text>
+          </Pressable>
 
           <View className="h-24" />
         </View>

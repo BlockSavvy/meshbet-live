@@ -12,8 +12,8 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: 'Lobby', icon: 'home', path: '/(tabs)' },
   { label: 'Live Events', icon: 'radio', path: '/(tabs)/events' },
-  { label: 'Games', icon: 'game-controller', path: '/(tabs)/games' },
   { label: 'Picks', icon: 'trophy', path: '/(tabs)/picks' },
+  { label: 'Between plays', icon: 'game-controller', path: '/(tabs)/games' },
   { label: 'Mesh Network', icon: 'git-network', path: '/(tabs)/mesh' },
   { label: 'Profile', icon: 'person', path: '/(tabs)/profile' },
 ];

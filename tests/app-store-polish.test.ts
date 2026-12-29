@@ -103,6 +103,12 @@ describe('app store review polish', () => {
     assert.equal(read('components/MatchupHeader.tsx').includes('Offline Bluetooth mesh room'), true);
     assert.equal(read('app/(tabs)/events.tsx').includes('normalizeSportLabel'), true);
     assert.equal(read('components/mesh/ScanRadar.tsx').includes('className='), false);
+    assert.equal(read('app/(tabs)/_layout.tsx').includes('name="picks"'), true);
+    assert.equal(read('app/(tabs)/_layout.tsx').includes('name="game-controller"'), false);
+    assert.equal(read('app/(tabs)/index.tsx').indexOf('Live now') < read('app/(tabs)/index.tsx').indexOf('Nearby friends'), true);
+    assert.equal(read('app/event/[id].tsx').includes('Prop Duel'), true);
+    assert.equal(read('app/event/[id].tsx').includes("Pick'em Blitz"), true);
+    assert.equal(read('app/event/[id].tsx').includes('Between plays'), true);
   });
 
   it('builds deterministic local avatar initials and colors', () => {

@@ -1,21 +1,21 @@
-MeshBet Live is an offline-first viewing-party app for friends watching sports and fights together.
+MeshBet Live is an offline viewing-party app. Nearby friends watch the live game together, chat over Bluetooth mesh, and compete with free picks.
 
-Connect nearby iPhones over Bluetooth mesh, chat in the room without internet, and make free fan picks on the game. Picks are scored with points, streaks, and a nearby leaderboard. There is no currency of any kind.
+The live event is the center of the app. Open a room, make a free pick, play Prop Duel on the next play, and follow the room leaderboard. Between plays, friends can also try trivia, side games, and chess. There is no currency of any kind.
 
-BLUETOOTH MESH CHAT
-Find nearby phones over Bluetooth and chat during the game, even when the venue Wi-Fi or cell signal drops. No account and no internet connection are required for mesh chat.
+OFFLINE VIEWING PARTY
+Find nearby phones over Bluetooth and chat during the game, even when venue Wi-Fi or cell signal drops. No account is required for mesh chat.
 
-FREE FAN PICKS
-Pick a side on a sports or fight event. Everyone can join. Correct picks earn points. There is nothing to buy, deposit, or redeem.
+FREE PICKS AND ROOM CHALLENGES
+Pick a side on a sports or fight event. In the event room, friends can also start Prop Duel or Pick'em Blitz. Correct picks earn points, streaks, and a nearby leaderboard. There is nothing to buy, deposit, or redeem.
 
-SIGNED PICKS
-Picks and confirmed results are signed by a local device key on your phone, so peers can check who created each one.
+MESH CHALLENGES
+Challenge a nearby friend from the event room. The other phone can Accept or decline, and the challenge starts over Bluetooth mesh.
 
-EVENT ROOMS AND CONFIRMED RESULTS
-Join an event room, see nearby peers, chat, and view fan picks. When the event ends, one fan proposes the winner and another confirms. Points are scored only after confirmation.
+BETWEEN PLAYS
+Trivia, golf and bar-game scorecards, and chess are extra games for timeouts and halftime. They stay secondary to the live event.
 
 EVENTS
-Browse event listings, start times, and scores for football, basketball, baseball, hockey, soccer, and fights. When live listings are not configured, the app shows clearly labeled sample events.
+Browse live and upcoming listings, start times, and scores for football, basketball, baseball, hockey, soccer, and fights. When live listings are not configured, the app shows clearly labeled sample events.
 
 YOUR KEY STAYS ON YOUR PHONE
 A local device key used to sign mesh messages is stored in secure storage on your device. Use Emergency Wipe to delete local app data, including that key.

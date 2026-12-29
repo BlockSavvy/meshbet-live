@@ -197,6 +197,7 @@ export default function ProfileScreen() {
         <View className="mb-6">
           {[
             { icon: "trophy", label: "Picks & Leaderboard", route: "/(tabs)/picks" },
+            { icon: "game-controller", label: "Between plays", route: "/(tabs)/games" },
             { icon: "settings", label: "Settings", route: "/settings" },
             { icon: "shield-checkmark", label: "Safety", route: "/settings" },
             { icon: "help-circle", label: "Help & Support", route: "/settings" },

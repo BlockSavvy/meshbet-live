@@ -21,6 +21,8 @@ import { MatchupHeader } from "@/components/MatchupHeader";
 import { formatEventStart } from "@/lib/eventTime";
 import { normalizeSportLabel } from "@/lib/sportLabels";
 import { deviceKeyService } from "@/lib/services/deviceKey";
+import { gamesMeshService } from "@/lib/services/gamesMesh";
+import type { GameId } from "@/lib/games/types";
 
 interface ChatMessage {
   id: string;
@@ -33,7 +35,7 @@ interface ChatMessage {
 
 export default function EventRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [activeTab, setActiveTab] = useState<"chat" | "picks" | "stats">("chat");
+  const [activeTab, setActiveTab] = useState<"chat" | "picks" | "stats">("picks");
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [picks, setPicks] = useState<FanPick[]>([]);
@@ -151,6 +153,15 @@ export default function EventRoomScreen() {
   const confirmWinner = () => {
     if (!event) return;
     void picksService.confirmResult(event.id);
+  };
+
+  const startEventGame = async (gameId: GameId) => {
+    if (!event) return;
+    const session = await gamesMeshService.startLocal(gameId, "solo", {
+      prompt: `${event.awayTeam} vs ${event.homeTeam}`,
+      options: [event.awayTeam, event.homeTeam],
+    });
+    router.push(`/game/${session.id}`);
   };
 
   const openSafetyMenu = (msg: ChatMessage) => {
@@ -297,7 +308,7 @@ export default function EventRoomScreen() {
                   returnKeyType="send"
                 />
                 <Pressable
-                  onPress={() => router.push("/(tabs)/games")}
+                  onPress={() => setActiveTab("picks")}
                   className="h-12 px-3 rounded-xl items-center justify-center"
                   style={{ backgroundColor: `${Colors.secondary}30` }}
                 >
@@ -367,6 +378,75 @@ export default function EventRoomScreen() {
                     </View>
                   ))
                 )}
+
+                {event && (
+                  <View className="mb-4">
+                    <Text className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: Colors.mutedForeground }}>
+                      Room challenges
+                    </Text>
+                    <Pressable
+                      onPress={() => void startEventGame("prop-duel")}
+                      className="p-4 rounded-xl mb-2"
+                      style={{ backgroundColor: `${Colors.primary}18` }}
+                    >
+                      <Text className="text-white font-bold">Prop Duel</Text>
+                      <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
+                        Call the next play with friends in this room. Both confirm the result.
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => void startEventGame("pickem-blitz")}
+                      className="p-4 rounded-xl mb-2"
+                      style={{ backgroundColor: `${Colors.secondary}18` }}
+                    >
+                      <Text className="text-white font-bold">Pick'em Blitz</Text>
+                      <Text className="text-xs mt-1" style={{ color: Colors.mutedForeground }}>
+                        Whole-room quick picks on {event.awayTeam} vs {event.homeTeam}.
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+
+                <View className="mb-4">
+                  <Text className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: Colors.mutedForeground }}>
+                    Room leaderboard
+                  </Text>
+                  {picksService.getLeaderboard().length === 0 ? (
+                    <Text className="text-xs mb-3" style={{ color: Colors.mutedForeground }}>
+                      Points appear after a confirmed result.
+                    </Text>
+                  ) : (
+                    picksService.getLeaderboard().slice(0, 5).map((row, index) => (
+                      <View key={row.identity} className="flex-row justify-between py-2">
+                        <Text className="text-white text-sm">{index + 1}. {row.nickname}</Text>
+                        <Text className="text-xs" style={{ color: Colors.green }}>{row.points} pts</Text>
+                      </View>
+                    ))
+                  )}
+                </View>
+
+                <View className="mb-4">
+                  <Text className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: Colors.mutedForeground }}>
+                    Between plays
+                  </Text>
+                  {([
+                    ["trivia-showdown", "Trivia Showdown"],
+                    ["side-games", "Side Games"],
+                    ["chess", "Chess"],
+                  ] as Array<[GameId, string]>).map(([gameId, label]) => (
+                    <Pressable
+                      key={gameId}
+                      onPress={() => void startEventGame(gameId)}
+                      className="p-3 rounded-xl mb-2"
+                      style={{ backgroundColor: "rgba(0,0,0,0.3)" }}
+                    >
+                      <Text className="text-white font-bold">{label}</Text>
+                    </Pressable>
+                  ))}
+                  <Pressable onPress={() => router.push("/(tabs)/games")}>
+                    <Text className="text-xs mt-1" style={{ color: Colors.primary }}>More games →</Text>
+                  </Pressable>
+                </View>
 
                 {event && (
                   <View className="mt-2 mb-4 p-4 rounded-xl" style={{ backgroundColor: "rgba(0,0,0,0.3)" }}>

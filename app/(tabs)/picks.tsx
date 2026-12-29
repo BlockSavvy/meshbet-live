@@ -154,12 +154,17 @@ export default function PicksScreen() {
         </View>
 
         <Pressable
-          onPress={() => router.push("/create-pick")}
+          onPress={() => router.push("/(tabs)/events")}
           className="h-14 rounded-xl items-center justify-center mt-6"
           style={{ backgroundColor: Colors.primary }}
         >
           <Text className="font-bold" style={{ color: Colors.primaryForeground }}>
-            Make a free pick
+            Pick a live event
+          </Text>
+        </Pressable>
+        <Pressable onPress={() => router.push("/(tabs)/games")} className="mt-4 mb-2">
+          <Text className="text-center text-xs" style={{ color: Colors.mutedForeground }}>
+            Between plays: trivia, side games, and chess →
           </Text>
         </Pressable>
 

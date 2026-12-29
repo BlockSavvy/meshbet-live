@@ -105,25 +105,25 @@ export function EventMatchCard({ event, compact = false, showActions = true }: E
             onPress={() => router.push({ pathname: "/create-pick", params: { eventId: event.id } })}
             style={{
               flex: 1,
-              paddingVertical: 8,
+              paddingVertical: 10,
               borderRadius: 10,
               alignItems: "center",
-              backgroundColor: `${Colors.primary}20`,
+              backgroundColor: Colors.primary,
             }}
           >
-            <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: "800" }}>MAKE PICK</Text>
+            <Text style={{ color: Colors.primaryForeground, fontSize: 12, fontWeight: "800" }}>MAKE PICK</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push(`/event/${event.id}`)}
             style={{
               flex: 1,
-              paddingVertical: 8,
+              paddingVertical: 10,
               borderRadius: 10,
               alignItems: "center",
-              backgroundColor: `${Colors.secondary}20`,
+              backgroundColor: Colors.secondary,
             }}
           >
-            <Text style={{ color: Colors.secondary, fontSize: 11, fontWeight: "800" }}>JOIN ROOM</Text>
+            <Text style={{ color: Colors.secondaryForeground, fontSize: 12, fontWeight: "800" }}>JOIN ROOM</Text>
           </Pressable>
         </View>
       ) : null}
